@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ôn 131 câu đã làm – 600 câu lái xe B (3D)</title>
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--line:#2a2f3a;--tx:#eef1f6;--mut:#9aa3b2;--ac:#4285f4;--ok:#1b8f3c;--no:#c62828}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+header{position:sticky;top:0;z-index:5;background:var(--ac);padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+header h1{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#prog{font-size:13px;font-weight:600;background:#0003;padding:2px 10px;border-radius:99px}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.chip{flex:none;min-width:46px;padding:7px 0;border:0;border-radius:10px;background:#2b5aa8;color:#fff;font-weight:700;font-size:15px}
+.chip.wr{background:#9b1111}
+.chip.done{background:var(--ok)}.chip.on{outline:3px solid #fff}
+#view{position:relative;background:#000}
+#cv{width:100%;height:min(62vw,420px);min-height:260px;display:block;touch-action:none}
+#bar{position:absolute;left:0;bottom:0;height:3px;background:#ffd54f;width:0}
+.ctrl{display:flex;gap:8px;padding:10px 12px;flex-wrap:wrap;align-items:center}
+.ctrl button,#sceneUI button{border:1px solid var(--line);background:var(--card);color:var(--tx);padding:8px 12px;border-radius:10px;font-size:14px}
+#sceneUI{display:flex;gap:8px;align-items:center;padding:0 12px;font-size:14px;color:var(--mut)}
+#sceneUI button.on{background:var(--ac);border-color:var(--ac)}
+.hint{padding:0 12px 6px;font-size:12.5px;color:var(--mut)}
+.card{margin:6px 12px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+#qn{font-size:20px;font-weight:800}#qch{font-size:12.5px;color:var(--mut);margin-left:8px}
+#qt{margin:8px 0 12px;font-size:17px;font-weight:600}
+.opt{display:flex;gap:10px;text-align:left;width:100%;padding:11px;margin:7px 0;background:#232832;color:var(--tx);border:1.5px solid var(--line);border-radius:12px;font-size:15px}
+.opt b{flex:none;width:26px;height:26px;border-radius:50%;background:#394050;display:grid;place-items:center;font-size:13px}
+.opt.good{border-color:#3ddc84;background:#12331f}.opt.good b{background:#3ddc84;color:#000}
+.opt.bad{border-color:#ff6b6b;background:#3a1717}.opt.bad b{background:#ff6b6b;color:#000}
+#why{display:none;margin-top:10px;padding:11px;border-radius:12px;background:#12331f;border:1px solid #2f8f58;font-size:15px}
+#tip{margin-top:10px;padding:11px;border-radius:12px;background:#33290c;border:1px solid #8a6d1a;font-size:15px}
+#qimgw{display:none;margin:0 0 10px;position:relative}#qimg{width:100%;max-height:260px;object-fit:contain;background:#fff;border-radius:10px;display:block}#qzb{position:absolute;right:8px;bottom:8px;background:#000a;color:#fff;border:0;border-radius:99px;padding:6px 12px;font-size:13px}
+#zoom{position:fixed;inset:0;z-index:50;background:#000;display:none;touch-action:none;overflow:hidden}#zimg{position:absolute;left:50%;top:50%;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none}
+#zbar{position:absolute;top:max(10px,env(safe-area-inset-top));left:0;right:0;display:flex;gap:8px;justify-content:center;z-index:2}#zbar button{background:#222c;color:#fff;border:1px solid #666;border-radius:10px;padding:9px 14px;font-size:16px;font-weight:700}#zhint{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#bbb;font-size:13px;pointer-events:none}
+#note{font-size:12.5px;color:var(--mut);margin-top:8px}
+.row{display:flex;gap:8px;margin-top:10px}
+.row button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:#232832;color:var(--tx);font-size:15px;font-weight:600}
+#know.on{background:var(--ok);border-color:var(--ok)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 12px max(10px,env(safe-area-inset-bottom));background:#0f1115ee;border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+nav button{flex:1;padding:13px;border:0;border-radius:12px;font-size:16px;font-weight:700;background:var(--ac);color:#fff}
+nav button#prev{background:#2a2f3a}
+</style></head><body>
+<header><h1><span>Ôn 131 câu · 3D</span><span id="prog"></span></h1><div id="chips"></div></header>
+<div id="view"><canvas id="cv"></canvas><div id="bar"></div></div>
+<div class="ctrl"><button id="pp">⏸ Tạm dừng</button><button id="rp">↺ Phát lại</button><button id="rc">⌖ Góc nhìn gốc</button></div>
+<div id="sceneUI"></div>
+<div class="hint">Vuốt 1 ngón để xoay, 2 ngón để phóng to/di chuyển. Cảnh là minh họa quy tắc. Chip đỏ = câu bạn làm sai, xanh dương = câu còn lại, xanh lá = đã thuộc.</div>
+<div class="card">
+  <div><span id="qn"></span><span id="qch"></span></div>
+  <div id="qimgw"><img id="qimg" alt="Ảnh câu hỏi"><button id="qzb">🔍 Phóng to</button></div><div id="qt"></div><div id="opts"></div>
+  <div class="row"><button id="show">Xem đáp án</button><button id="know"></button></div>
+  <div id="why"></div><div id="tip"></div><div id="note"></div>
+</div>
+<div id="zoom"><div id="zbar"><button id="zm">−</button><button id="zp">+</button><button id="zr">Vừa khung</button><button id="zx">✕ Đóng</button></div><img id="zimg" alt=""><div id="zhint">Chụm 2 ngón để phóng to · kéo để di chuyển · chạm đúp để zoom</div></div>
+<nav><button id="prev">‹ Câu trước</button><button id="next">Câu sau ›</button></nav>
+<script>/*IMGS*/</script><script>/*BUNDLE*/</script>
+</body></html>
