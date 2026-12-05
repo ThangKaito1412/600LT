@@ -2,6 +2,7 @@ import * as K from './kit.js';
 import { kit } from './sc_a.js';
 import { fireTruck, ambulance, policeCar, flash, beam } from './sc_x.js';
 import { applyBackdrop, junctionDecor } from './themes.js';
+import { REAL_SIGNS, loadRealSignTex } from './realsign.js';
 
 const { THREE, PI, clamp, ss, box, cyl, sph, car, truck, bus, moto, bike, police: officer, cone, mark, follow, blink, M, bas, ground } = K;
 export const S = {};
@@ -230,9 +231,57 @@ const SG = {
   noOvtX: { s: 'c', f: q => { shape(q, 'c', '#fff'); ring(q, '#222'); icoFrontCar(q, 88, 138, '#777', 0.95); icoFrontCar(q, 168, 138, '#111', 0.95); } }
 };
 
+const REAL_MAP = {
+  banCar: REAL_SIGNS.noCar,
+  banTruck: REAL_SIGNS.noTruck,
+  banTractor: REAL_SIGNS.noTractor,
+  banMoto: REAL_SIGNS.noMoto,
+  banBike: REAL_SIGNS.noBike,
+  banTow: REAL_SIGNS.noTrailer,
+  banL: REAL_SIGNS.noLeft,
+  banR: REAL_SIGNS.noRight,
+  banU: REAL_SIGNS.noUturn,
+  banLU: REAL_SIGNS.noLeftUturn,
+  noentry: REAL_SIGNS.noEntry,
+  noPark1: REAL_SIGNS.noPark,
+  nopark: REAL_SIGNS.noStopPark,
+  stop: REAL_SIGNS.stop,
+  give: REAL_SIGNS.give,
+  prio: REAL_SIGNS.prioRoad,
+  prioMain: REAL_SIGNS.crossNoPri,
+  warnX: REAL_SIGNS.crossEqual,
+  round: REAL_SIGNS.round,
+  blueR: REAL_SIGNS.dirR,
+  blueSL: REAL_SIGNS.dirSL,
+  oneway: REAL_SIGNS.dirS,
+  yieldOpp: REAL_SIGNS.narrowYield,
+  prioBlue: REAL_SIGNS.narrowPri,
+  bikeLane: REAL_SIGNS.bikePath,
+  railGate: REAL_SIGNS.railBarrier
+};
+
 const mkSignTex = (type, bk) => {
   const d = SG[type] || SG.warnX;
   return cv(256, 256, q => { if (bk) shape(q, d.s, '#dfe3e8', '#9aa2ac', 6); else d.f(q); });
+};
+
+const addSignBoard = (p, type, s = 1.28) => {
+  const rs = REAL_MAP[type];
+  if (rs) {
+    const [dw, dh] = rs.dim || [150, 150];
+    const k = (1.52 * s) / Math.max(dw, dh);
+    const pw = dw * k, ph = dh * k;
+    const t = loadRealSignTex(rs.img, { mirrorX: !!rs.mirrorX, cropH: rs.cropH || 0 });
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.45 }));
+    f.position.set(0, 3.85, 0.05); p.add(f);
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, color: 0x8a929c, metalness: 0.45, roughness: 0.55, side: THREE.DoubleSide }));
+    b.position.set(0, 3.85, -0.05); b.rotation.y = PI; p.add(b);
+    return;
+  }
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(1.45 * s, 1.45 * s), new THREE.MeshBasicMaterial({ map: mkSignTex(type, false), transparent: true }));
+  f.position.set(0, 3.85, 0.06); p.add(f);
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(1.45 * s, 1.45 * s), new THREE.MeshBasicMaterial({ map: mkSignTex(type, true), transparent: true }));
+  b.position.set(0, 3.85, -0.06); b.rotation.y = PI; p.add(b);
 };
 
 const addStripedPole = (p, h = 3.6, r = 0.065) => {
@@ -248,28 +297,35 @@ const mkSign = (g, type, arm, hw, plate, tPos, gantryBoxes, side = 1) => {
   const p = g3(); p.position.set(x, 0, z); p.rotation.y = faceCam(x, z); g.add(p);
   const s = 1.28;
   addStripedPole(p, 3.5, 0.065);
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(1.45 * s, 1.45 * s), new THREE.MeshBasicMaterial({ map: mkSignTex(type, false), transparent: true }));
-  f.position.set(0, 3.85, 0.06); p.add(f);
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(1.45 * s, 1.45 * s), new THREE.MeshBasicMaterial({ map: mkSignTex(type, true), transparent: true }));
-  b.position.set(0, 3.85, -0.06); b.rotation.y = PI; p.add(b);
+  addSignBoard(p, type, s);
   if (plate) {
     const isPrioCurve = plate.startsWith('p');
-    const t = cv(128, isPrioCurve ? 128 : 96, (q, W, H) => {
+    const isArrowV = plate === 'arrowV';
+    const cw = isArrowV ? 96 : 128;
+    const ch = isArrowV ? 160 : (isPrioCurve ? 128 : 96);
+    const t = cv(cw, ch, (q, W, H) => {
       q.fillStyle = '#fff'; q.fillRect(0, 0, W, H);
-      q.strokeStyle = '#222'; q.lineWidth = 6; q.strokeRect(3, 3, W - 6, H - 6);
+      q.strokeStyle = '#18181b'; q.lineWidth = 7; q.strokeRect(3.5, 3.5, W - 7, H - 7);
       if (isPrioCurve) {
         /* Biển phụ S.506a/b hướng đường ưu tiên (nét đậm = nhánh ưu tiên, nét mảnh = nhánh phụ) */
         const bold = {
-          pSL: ['B', 'L'], pSR: ['B', 'R'], pTL: ['T', 'L'], pTR: ['T', 'R']
+          pSL: ['B', 'L'], pSR: ['B', 'R'], pTL: ['T', 'L'], pTR: ['T', 'R'],
+          pBT: ['B', 'T'], pLR: ['L', 'R']
         }[plate] || ['B', 'L'];
         const segP = { T: [64, 14], B: [64, 114], L: [14, 64], R: [114, 64] };
         ['T', 'B', 'L', 'R'].forEach(k2 => {
-          q.strokeStyle = '#111'; q.lineWidth = bold.includes(k2) ? 18 : 6; q.lineCap = 'round';
+          q.strokeStyle = '#111'; q.lineWidth = bold.includes(k2) ? 20 : 6; q.lineCap = 'butt';
           q.beginPath(); q.moveTo(64, 64); q.lineTo(segP[k2][0], segP[k2][1]); q.stroke();
         });
-      } else if (plate === 'arrowV') {
-        arrow(q, 64, 78, 64, 14, '#111', 12);
-        arrow(q, 64, 18, 64, 82, '#111', 12);
+        /* Bo góc tâm nối mượt giữa 2 nhánh đậm */
+        q.fillStyle = '#111';
+        q.beginPath(); q.arc(64, 64, 10, 0, PI * 2); q.fill();
+      } else if (isArrowV) {
+        /* Biển phụ S.503f: mũi tên 2 chiều dọc ↕ (cấm dừng, đỗ cả trước và sau biển) */
+        q.strokeStyle = '#111'; q.fillStyle = '#111'; q.lineWidth = 14; q.lineCap = 'butt';
+        q.beginPath(); q.moveTo(48, 42); q.lineTo(48, 118); q.stroke();
+        q.beginPath(); q.moveTo(48, 16); q.lineTo(24, 52); q.lineTo(72, 52); q.closePath(); q.fill();
+        q.beginPath(); q.moveTo(48, 144); q.lineTo(24, 108); q.lineTo(72, 108); q.closePath(); q.fill();
       } else {
         q.save(); q.scale(0.5, 0.5); q.translate(0, -32);
         if (plate === 'truck') icoTruck(q);
@@ -280,8 +336,10 @@ const mkSign = (g, type, arm, hw, plate, tPos, gantryBoxes, side = 1) => {
         q.restore();
       }
     });
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.95, isPrioCurve ? 0.95 : 0.72), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
-    pl.position.set(0, isPrioCurve ? 2.48 : 2.58, 0.06); p.add(pl);
+    const plW = isArrowV ? 0.64 : 0.95;
+    const plH = isArrowV ? 1.06 : (isPrioCurve ? 0.95 : 0.72);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(plW, plH), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+    pl.position.set(0, isArrowV ? 2.30 : (isPrioCurve ? 2.38 : 2.52), 0.06); p.add(pl);
   }
   if (gantryBoxes) gantryBoxes.push({ x, y: plate ? 3.35 : 3.85, z, hw: 1.15, hh: plate ? 1.55 : 1.1 });
   return p;
@@ -289,12 +347,8 @@ const mkSign = (g, type, arm, hw, plate, tPos, gantryBoxes, side = 1) => {
 
 const mkSignAt = (g, type, x, z, rot) => {
   const p = g3(); p.position.set(x, 0, z); p.rotation.y = rot; g.add(p);
-  const s = 1.25;
   addStripedPole(p, 3.5, 0.065);
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(1.45 * s, 1.45 * s), new THREE.MeshBasicMaterial({ map: mkSignTex(type, false), transparent: true }));
-  f.position.set(0, 3.85, 0.06); p.add(f);
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(1.45 * s, 1.45 * s), new THREE.MeshBasicMaterial({ map: mkSignTex(type, true), transparent: true }));
-  b.position.set(0, 3.85, -0.06); b.rotation.y = PI; p.add(b);
+  addSignBoard(p, type, 1.25);
   return p;
 };
 
@@ -586,7 +640,8 @@ function straightRoad(g, hw, arms, cl = 'dash', spec = {}, qn = 500) {
     const bg = g3();
     if (alongZ) bg.rotation.y = PI / 2;
     g.add(bg);
-    applyBackdrop(bg, qn, { zFar: hw + 3.2, oneSide: !spec.cp, noRail: true });
+    const hasRail = !!(spec.signs && (spec.signs.SW === 'railW' || spec.signs.SW === 'railGate'));
+    applyBackdrop(bg, qn, { zFar: hw + 3.2, oneSide: !spec.cp, noRail: true, clearBands: hasRail ? [[-6, 9]] : [] });
   }
 }
 
@@ -601,9 +656,18 @@ function junction(g, hw, arms = ALL, cl = 'dash', spec = {}, qn = 500) {
     if (on) {
       boxArm(g, a, -(hw + 32), 0, 64, 2 * hw, 0.04, AS);
       boxArm(g, a, -(hw + 32), hw + 1.3, 64, 2.6, 0.14, SWK);
-      boxArm(g, a, -(hw + 32), -(hw + 1.3), 64, 2.6, 0.14, SWK);
+      if (spec.dualRight && k === 'NE') {
+        /* Chừa khoảng nối thông suốt sang làn đường đôi nhánh phải thứ 2 (câu 502) */
+        boxArm(g, a, -41.4, -(hw + 1.3), 52.8, 2.6, 0.14, SWK);
+      } else {
+        boxArm(g, a, -(hw + 32), -(hw + 1.3), 64, 2.6, 0.14, SWK);
+      }
       rectArm(g, a, -(hw + 34), hw - 0.16, 60, 0.13, 0xffffff, 0.048);
-      rectArm(g, a, -(hw + 34), -(hw - 0.16), 60, 0.13, 0xffffff, 0.048);
+      if (!(spec.dualRight && k === 'NE')) {
+        rectArm(g, a, -(hw + 34), -(hw - 0.16), 60, 0.13, 0xffffff, 0.048);
+      } else {
+        rectArm(g, a, -41.4, -(hw - 0.16), 52.8, 0.13, 0xffffff, 0.048);
+      }
 
       /* Vạch tim đường */
       if (hw >= 8.5) {
@@ -637,7 +701,9 @@ function junction(g, hw, arms = ALL, cl = 'dash', spec = {}, qn = 500) {
       }
 
       /* Vạch dừng tại t = -(hw + 3.8) (dày 0.45m, chỉ bên chiều xe vào) */
-      rectArm(g, a, -(hw + 3.8), hw / 2, 0.45, hw, 0xffffff, 0.053);
+      if (!spec.noStopLine) {
+        rectArm(g, a, -(hw + 3.8), hw / 2, 0.45, hw, 0xffffff, 0.053);
+      }
 
       /* Vạch đi bộ tại t = -(hw + 1.8) (rộng 2.4m: từ -(hw + 3.0) đến -(hw + 0.6)) */
       if (!spec.noZebra) {
@@ -649,10 +715,11 @@ function junction(g, hw, arms = ALL, cl = 'dash', spec = {}, qn = 500) {
   });
 
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
+    if (spec.dualRight && sx === 1 && sz === -1) return;
     box(g, 2.6, 0.14, 2.6, SWK, sx * (hw + 1.3), 0.07, sz * (hw + 1.3));
   });
 
-  junctionDecor(g, hw, qn, arms);
+  junctionDecor(g, hw, qn, arms, !!spec.dualRight);
 }
 
 /* ----- vòng xuyến nhiều nhánh ----- */
@@ -692,8 +759,9 @@ function ringJ(g, angs, qn = 500) {
   junctionDecor(g, RO + 6, qn, ALL);
 }
 
-const ringPath = (a0, a1, lane = 1.9, fLen = 2.2) => {
+const ringPath = (a0, a1, lane = 1.9, fLen = 2.2, rOff = 0) => {
   const P = [];
+  const rad = RR + rOff;
   const dv = a => [Math.cos(a * PI / 180), Math.sin(a * PI / 180)];
   const rtOf = h => [-h[1], h[0]];
   const d0 = dv(a0), h0 = [-d0[0], -d0[1]], r0 = rtOf(h0);
@@ -702,7 +770,7 @@ const ringPath = (a0, a1, lane = 1.9, fLen = 2.2) => {
   P.push(pt(d0, r0, RO + 2.8));
   let e = a1; while (e >= a0 - 6) e -= 360;
   const sa = a0 - 12;
-  for (let a = sa; a >= e + 12; a -= 12) { const d = dv(a); P.push([d[0] * RR, d[1] * RR]); }
+  for (let a = sa; a >= e + 12; a -= 12) { const d = dv(a); P.push([d[0] * rad, d[1] * rad]); }
   const d1 = dv(a1), r1 = rtOf(d1);
   P.push(pt(d1, r1, RO + 3));
   P.push(pt(d1, r1, 28));
@@ -782,11 +850,12 @@ const redPath = (g, pts0, trim = 0, maxR = 19, latOff = 0) => {
 
 const pathTR = (mv, r0, xr, hw, st) => {
   const e = hw + 0.8;
-  const a = [[st, r0], [-e, r0]];
+  const startT = Math.max(st, -e);
+  const a = st < -e - 0.3 ? [[st, r0], [-e, r0]] : [[st, r0]];
   if (mv === 'S') return [...a, [e, r0], [32, r0]];
-  if (mv === 'R') return [...a, ...bez([-e, r0], [-xr * 0.95, r0 * 0.95], [-xr, e]), [-xr, 32]];
-  if (mv === 'U') return [...a, ...bez([-e, r0], [Math.min(hw - 0.5, 3.6), r0 * 0.6], [-e, -r0], 16), [-32, -r0]];
-  return [...a, ...bez([-e, r0], [xr * 0.55, r0 * 0.75], [xr, -e], 14), [xr, -32]];
+  if (mv === 'R') return [...a, ...bez([startT, r0], [-xr * 0.95, r0 * 0.95], [-xr, e]), [-xr, 32]];
+  if (mv === 'U') return [...a, ...bez([startT, r0], [Math.min(hw - 0.5, 3.6), r0 * 0.6], [-e, -r0], 16), [-32, -r0]];
+  return [...a, ...bez([startT, r0], [xr * 0.55, r0 * 0.75], [xr, -e], 14), [xr, -32]];
 };
 
 /* Giá long môn biển phân làn R.412 (câu 543, 548) đặt phía trước đoàn xe */
@@ -939,10 +1008,10 @@ const scen = (spec, qNum) => rootG => {
     const defT = isStraight ? (spec.signT ?? (spec.cp ? -5.0 : -10.5)) : (spec.signT ?? -(hw + 3.9));
     mkSign(g, ty, ARM[a], hw, pl, defT, gantryBoxes);
   });
-  /* biển cho xe ĐI VÀO nhánh (đặt bên phải chiều ra khỏi ngã tư, như ảnh đề) */
+  /* biển cho xe ĐI VÀO nhánh (đặt sát góc phải đầu nhánh ra khỏi ngã tư, đúng vị trí ảnh đề) */
   Object.keys(spec.signsOut || {}).forEach(a => {
     const v = spec.signsOut[a];
-    mkSign(g, Array.isArray(v) ? v[0] : v, ARM[a], hw, Array.isArray(v) ? v[1] : null, -(hw + 3.9), gantryBoxes, -1);
+    mkSign(g, Array.isArray(v) ? v[0] : v, ARM[a], hw, Array.isArray(v) ? v[1] : null, -(hw + 2.4), gantryBoxes, -1);
   });
   (spec.rsigns || []).forEach(s => {
     const d = [Math.cos(s.a * PI / 180), Math.sin(s.a * PI / 180)], h = [-d[0], -d[1]], rt = [-h[1], h[0]];
@@ -976,7 +1045,7 @@ const scen = (spec, qNum) => rootG => {
     const r0 = v.r0 ?? (hw <= 4.6 ? hw / 2 : 1.9);
     let pts;
     if (v.pts) pts = v.pts();
-    else if (v.ring != null) pts = ringPath(v.ring[0], v.ring[1], v.lane ?? 1.9, fL);
+    else if (v.ring != null) pts = ringPath(v.ring[0], v.ring[1], v.lane ?? 1.9, fL, v.rOff || 0);
     else if (v.tr) pts = v.tr.map(([t, r]) => wp(arm, t, r));
     else if (v.park) {
       const [t, r, fl] = v.park;
@@ -1019,7 +1088,7 @@ const scen = (spec, qNum) => rootG => {
 
     const optPts = spec.opts.map(o => {
       if (o.tr) return o.tr.map(([t, r]) => wp(arm, t, r));
-      if (o.ring != null) return ringPath(e.ring, o.ring, 1.9, fL);
+      if (o.ring != null) return ringPath(e.ring, o.ring, 1.9, fL, o.rOff || 0);
       if (o.far) {
         const ee = hw + 1.0, T = ee + 9.0;
         const tr = [[st, r0], [-ee, r0], [ee + 4, r0], ...bez([ee + 4, r0], [T, r0], [T, o.far === 'R' ? r0 + 7 : -7], 12), [T, o.far === 'R' ? r0 + 25 : -25]];
@@ -1056,6 +1125,7 @@ const scen = (spec, qNum) => rootG => {
         v: {
           type: e.type,
           rank: eRank,
+          sp: spec.egoSp || e.sp,
           blinkL: !!(e.blinkL || spec.egoBlinkL),
           blinkR: !!(e.blinkR || spec.egoBlinkR),
           still: eStill
@@ -1091,6 +1161,8 @@ const scen = (spec, qNum) => rootG => {
     }
     if (key.length < 2) key.push([99, pts[0][0] + ob.d0[0] * 0.02, pts[0][1] + ob.d0[1] * 0.02]);
     ob.k = key;
+    const lastPt = pts[pts.length - 1];
+    ob.exitsFar = ob.go < 9000 && Math.hypot(lastPt[0], lastPt[1]) >= 26.5;
     if (ob.tw) {
       const L = ob.rL + ob.twFL + 2.2;
       const bk = [pts[0][0] - ob.d0[0] * L, pts[0][1] - ob.d0[1] * L];
@@ -1130,8 +1202,20 @@ const scen = (spec, qNum) => rootG => {
       objs.forEach((ob, idx) => {
         const o = ob.o;
         o.visible = true;
+        if (ob.bd) ob.bd.visible = true;
+        if (ob.rope) ob.rope.visible = true;
         o.userData.hd = undefined;
         follow(o, ob.k, t, 0, false);
+        const lastPt = ob.pts[ob.pts.length - 1];
+        if (ob.exitsFar && t > ob.go + 1.8 && Math.hypot(o.position.x, o.position.z) > 26.2 &&
+            Math.hypot(o.position.x - lastPt[0], o.position.z - lastPt[1]) < 3.5) {
+          o.visible = false;
+          if (ob.bd) ob.bd.visible = false;
+          if (ob.mk) ob.mk.visible = false;
+          if (ob.tw) ob.tw.visible = false;
+          if (ob.rope) ob.rope.visible = false;
+          return;
+        }
         if (ob.v.rev) o.rotation.y += PI;
         if (ob.v.type && ob.v.type.startsWith('ped') && o.userData.legL) K.walk(o, t, 7);
         if (o.userData.lights) flash(o, t);
@@ -1224,7 +1308,8 @@ const scen = (spec, qNum) => rootG => {
         p.z += _cRt.z * du + _cUp.z * dv;
         b.ob.bd.lookAt(_cPos);
         if (b.ob.mk) {
-          b.ob.mk.visible = t > 2.8 && !!window.__REV;
+          const showT = b.ob.v.catchAfter ? (b.ob.go + 0.85) : 2.8;
+          b.ob.mk.visible = t > showT && !!window.__REV;
           b.ob.mk.position.set(p.x + _cUp.x * 1.25, p.y + _cUp.y * 1.25, p.z + _cUp.z * 1.25);
           b.ob.mk.scale.copy(b.ob.bd.scale);
           b.ob.mk.lookAt(_cPos);
@@ -1233,7 +1318,8 @@ const scen = (spec, qNum) => rootG => {
 
       objs.forEach(ob => {
         if (ob.mk && !ob.bd) {
-          ob.mk.visible = t > 2.8 && !!window.__REV;
+          const showT = ob.v.catchAfter ? (ob.go + 0.85) : 2.8;
+          ob.mk.visible = ob.o.visible && t > showT && !!window.__REV;
           ob.mk.position.set(ob.o.position.x, spec.cp ? 3.8 : 4.8, ob.o.position.z);
           ob.mk.lookAt(_cPos);
         }
@@ -1268,14 +1354,14 @@ const D = {
   486: {
     hw: 9, cam: [30, 30, 30, 0, 0, 0], zf: 0.9,
     title: 'Theo hướng mũi tên, xe nào chấp hành đúng quy tắc giao thông?',
-    fin: 'Đáp án: Chỉ xe con (rẽ phải theo đèn mũi tên xanh) ✔',
+    fin: 'Đáp án: Chỉ xe con (rẽ phải theo đèn mũi tên xanh); các xe còn lại đều đi sai đèn/làn ✔',
     lights: [{ arm: 'SW', gantry: 1, cols: [CY, RED, CY], glyphs: gl }, { arm: 'NE', gantry: 1, cols: [CY, RED, CY], glyphs: gl }],
     veh: [
-      { type: 'bus', arm: 'SW', to: 'NE', r0: 1.5, m: 'x', still: 1 },
-      { type: 'truck', arm: 'SW', to: 'NE', r0: 4.5, m: 'x', still: 1 },
       { type: 'car', arm: 'SW', to: 'SE', r0: 7.5, xr: 7.5, m: 'v', rank: 0 },
-      { type: 'truck', arm: 'NE', to: 'SE', r0: 7.5, xr: 4.5, m: 'x', still: 1 },
-      { type: 'moto', arm: 'NE', to: 'NW', r0: 4.5, xr: 7.5, m: 'x', still: 1 }
+      { type: 'bus', arm: 'SW', to: 'NE', r0: 1.5, xr: 1.5, m: 'x', rank: 0.4, catchAfter: 1 },
+      { type: 'moto', arm: 'NE', to: 'NW', r0: 4.5, xr: 7.5, m: 'x', rank: 0.6, catchAfter: 1 },
+      { type: 'truck', arm: 'SW', to: 'NW', r0: 4.5, xr: 4.5, m: 'x', rank: 1.5, catchAfter: 1 },
+      { type: 'truck', arm: 'NE', to: 'SE', r0: 7.5, xr: 4.5, m: 'x', rank: 2.9, catchAfter: 1 }
     ]
   },
   487: {
@@ -1300,20 +1386,20 @@ const D = {
   },
   489: {
     order: 1, title: TQ, fin: 'Đáp án: Xe công an → xe tải → xe khách → xe con ✔',
-    signs: { SW: 'give', NE: 'give', NW: 'prio', SE: 'prio' },
+    signs: { SE: ['prio', 'pSR'], NE: ['prio', 'pSL'], SW: ['give', 'pTR'], NW: ['give', 'pTL'] },
     veh: [
-      { type: 'police', arm: 'SE', to: 'NW', rank: 0 },
+      { type: 'police', arm: 'SE', to: 'SW', rank: 0 },
       { type: 'truck', arm: 'NE', to: 'SW', rank: 1 },
       { type: 'bus', arm: 'SW', to: 'NW', rank: 2 },
-      { type: 'car', arm: 'NW', to: 'SE', rank: 3 }
+      { type: 'car', arm: 'NW', to: 'NE', rank: 3 }
     ]
   },
   490: {
     order: 1, title: TQ, fin: 'Đáp án: Xe mô tô → xe con → xe tải ✔',
     veh: [
-      { type: 'moto', arm: 'NW', to: 'SW', rank: 0 },
+      { type: 'moto', arm: 'NW', to: 'NE', rank: 0 },
       { type: 'car2', name: 'Xe con', arm: 'NE', to: 'SW', rank: 1 },
-      { type: 'truck', arm: 'SE', to: 'NE', rank: 2 }
+      { type: 'truck', arm: 'SE', to: 'SW', rank: 2 }
     ]
   },
   491: {
@@ -1336,11 +1422,11 @@ const D = {
     ]
   },
   493: {
-    order: 1, title: TQ, fin: 'Đáp án: Xe con (A) → xe cứu thương → xe con (B) ✔',
+    order: 1, title: TQ, fin: 'Đáp án: Xe con (A) (đã vào giao lộ) → xe cứu thương → xe con (B) ✔',
     veh: [
-      { type: 'car2', arm: 'SW', to: 'NE', rank: 0 },
+      { type: 'car2', name: 'Xe con (A)', arm: 'SW', to: 'NE', st: -3.0, rank: 0 },
       { type: 'amb', arm: 'NE', to: 'SE', rank: 1 },
-      { type: 'car3', arm: 'SE', to: 'NW', rank: 2 }
+      { type: 'blue', name: 'Xe con (B)', arm: 'SE', to: 'NW', rank: 2 }
     ]
   },
   494: {
@@ -1372,8 +1458,8 @@ const D = {
   },
   497: {
     title: 'Theo hướng mũi tên, xe nào phải nhường đường là đúng quy tắc giao thông?',
-    fin: 'Đáp án: Xe con phải nhường đường ✔',
-    signs: { SW: 'give', SE: 'give', NW: 'prio', NE: 'prio' },
+    fin: 'Đáp án: Xe con phải nhường đường (cả hai đều trên đường phụ, bên phải xe tải không vướng) ✔',
+    signs: { SW: ['give', 'pTL'], SE: ['give', 'pTR'], NW: ['prio', 'pSL'], NE: ['prio', 'pSR'] },
     veh: [
       { type: 'truck', arm: 'SE', to: 'NW', rank: 0 },
       { type: 'car', arm: 'SW', to: 'NE', rank: 1, m: 'x' }
@@ -1392,11 +1478,11 @@ const D = {
   499: {
     hw: 5.2,
     title: 'Theo tín hiệu đèn, xe nào được phép đi?',
-    fin: 'Đáp án: Xe con và xe khách (đèn xanh); xe mô tô gặp đèn đỏ dừng ✔',
+    fin: 'Đáp án: Xe con (đi thẳng) và xe khách (rẽ trái) đèn xanh; xe mô tô đèn đỏ dừng ✔',
     lights: [{ arm: 'SW', c: 'g' }, { arm: 'NE', c: 'g' }, { arm: 'SE', c: 'r' }, { arm: 'NW', c: 'r' }],
     veh: [
-      { type: 'bus', arm: 'SW', to: 'NE', r0: 1.4, xr: 1.8, rank: 0, m: 'v' },
-      { type: 'car', arm: 'SW', to: 'NW', r0: 3.9, xr: 2.2, rank: 0.3, m: 'v' },
+      { type: 'car', arm: 'SW', to: 'NE', r0: 3.9, xr: 3.9, rank: 0, m: 'v' },
+      { type: 'bus', arm: 'SW', to: 'NW', r0: 1.4, xr: 1.8, rank: 0.35, m: 'v' },
       { type: 'moto', arm: 'SE', to: 'NW', r0: 2.5, still: 1, m: 'x' }
     ]
   },
@@ -1417,26 +1503,35 @@ const D = {
   501: {
     title: 'Trong trường hợp này xe nào được quyền đi trước?',
     fin: 'Đáp án: Xe quân sự đi làm nhiệm vụ khẩn cấp ✔',
-    signs: { SW: 'prio', SE: 'prio', NW: 'give', NE: 'give' },
+    signs: { SW: ['prio', 'pSR'], SE: ['prio', 'pSL'], NW: ['give', 'pTR'], NE: ['give', 'pTL'] },
     veh: [
       { type: 'mil', arm: 'SE', to: 'NW', rank: 0, m: 'v' },
       { type: 'police', arm: 'SW', to: 'NW', rank: 1 }
     ]
   },
   502: {
-    arms: ['SW', 'NE', 'SE'],
+    arms: ['SW', 'NE', 'SE'], dualRight: 1,
     title: 'Theo tín hiệu đèn, xe tải đi theo hướng nào là đúng quy tắc giao thông?',
     fin: 'Đáp án: Chỉ hướng 1 (đèn đỏ, có mũi tên xanh cho phép rẽ phải) ✔',
-    lights: [{ arm: 'SW', c: 'rg' }, { arm: 'NE', c: 'r' }, { arm: 'SE', c: 'g' }],
+    lights: [{ arm: 'SW', c: 'rg' }, { arm: 'NE', c: 'r' }],
     extra: g => {
-      /* Đường đôi có dải phân cách cỏ bên nhánh phải như ảnh đề 502 */
-      box(g, 36, 0.04, 7.6, AS, 22, 0.02, -11.5);
-      box(g, 32, 0.22, 2.8, 0x56a346, 22, 0.11, -5.8);
+      /* Đường đôi nhánh phải thứ 2 nối liền vào ngã ba (như ảnh đề 502), không đè vỉa hè/công trình */
+      box(g, 38, 0.04, 7.6, AS, 22.8, 0.02, -11.4);
+      box(g, 38, 0.14, 2.6, SWK, 22.8, 0.07, -16.5);
+      mark(g, 22.8, -15.0, 38, 0.13, 0xffffff, 0.048);
+      mark(g, 22.8, -7.8, 38, 0.13, 0xffffff, 0.048);
+      for (let x = 9; x <= 38; x += 4.8) mark(g, x, -11.4, 2.3, 0.16, YEL, 0.05);
+      for (let z = -14.6; z <= -8.2; z += 1.05) mark(g, 5.4, z, 2.2, 0.54, 0xffffff, 0.055);
+      /* Dải phân cách cỏ bo tròn đầu ở giữa 2 nhánh rẽ phải */
+      box(g, 32, 0.16, 3.6, SWK, 23.0, 0.08, -5.7);
+      cyl(g, 1.8, 1.8, 0.16, SWK, 7.0, 0.08, -5.7);
+      box(g, 31.6, 0.24, 2.7, 0x56a346, 23.2, 0.12, -5.7);
+      cyl(g, 1.35, 1.35, 0.24, 0x56a346, 7.2, 0.12, -5.7);
     },
     ego: { type: 'truck', arm: 'SW' },
     opts: [
       { n: 1, to: 'SE' },
-      { n: 2, tr: [[-12.2, 1.9], [7.5, 1.9], [11.5, 5.5], [26, 11.2]] },
+      { n: 2, tr: [[-12.2, 1.9], [6.2, 1.9], ...bez([6.2, 1.9], [10.4, 2.2], [10.4, 7.8], 10), [10.4, 24]] },
       { n: 3, to: 'NE' },
       { n: 4, tr: [[-12.2, 1.9], [6.5, 1.9], [8.8, 0], [6.5, -1.9], [-12, -1.9]] }
     ],
@@ -1445,14 +1540,14 @@ const D = {
   503: {
     hw: 9, cam: [30, 30, 30, 0, 0, 0], zf: 0.9,
     title: 'Các xe đi theo hướng mũi tên, những xe nào vi phạm quy tắc giao thông?',
-    fin: 'Đáp án: Xe khách, xe tải, xe mô tô vi phạm ✔',
+    fin: 'Đáp án: Xe khách, xe tải, xe mô tô vi phạm (đi sai làn/đèn tín hiệu) ✔',
     lights: [{ arm: 'SW', gantry: 1, cols: [CY, RED, CY], glyphs: gl }, { arm: 'NE', gantry: 1, cols: [CY, RED, CY], glyphs: gl }],
     veh: [
-      { type: 'bus', arm: 'SW', to: 'NE', r0: 1.5, m: 'x', still: 1 },
-      { type: 'truck', arm: 'SW', to: 'NE', r0: 4.5, m: 'x', still: 1 },
       { type: 'car', arm: 'SW', to: 'SE', r0: 7.5, xr: 7.5, m: 'v', rank: 0 },
-      { type: 'truck', arm: 'NE', to: 'SE', r0: 7.5, xr: 4.5, m: 'x', still: 1 },
-      { type: 'moto', arm: 'NE', to: 'NW', r0: 4.5, xr: 7.5, m: 'x', still: 1 }
+      { type: 'bus', arm: 'SW', to: 'NE', r0: 1.5, xr: 1.5, m: 'x', rank: 0.4, catchAfter: 1 },
+      { type: 'moto', arm: 'NE', to: 'NW', r0: 4.5, xr: 7.5, m: 'x', rank: 0.6, catchAfter: 1 },
+      { type: 'truck', arm: 'SW', to: 'NW', r0: 4.5, xr: 4.5, m: 'x', rank: 1.5, catchAfter: 1 },
+      { type: 'truck', arm: 'NE', to: 'SE', r0: 7.5, xr: 4.5, m: 'x', rank: 2.9, catchAfter: 1 }
     ]
   },
   504: {
@@ -1460,10 +1555,10 @@ const D = {
     fin: 'Đáp án: Xe mô tô → xe tải → xe khách → xe con ✔',
     rsigns: RA.map(a => ({ a, type: 'round' })),
     veh: [
-      { type: 'moto', ring: [60, 345], rank: 0 },
-      { type: 'truck', ring: [150, 345], rank: 1 },
-      { type: 'bus', ring: [205, 270], rank: 2 },
-      { type: 'car', ring: [270, 270], rank: 3 }
+      { type: 'moto', ring: [60, 345], rOff: -1.8, rank: 0 },
+      { type: 'truck', ring: [150, 345], rOff: -0.6, rank: 1 },
+      { type: 'bus', ring: [205, 270], rOff: 0.6, rank: 2 },
+      { type: 'car', ring: [270, 270], rOff: 1.8, rank: 3 }
     ]
   },
   505: {
@@ -1475,8 +1570,8 @@ const D = {
   },
   506: {
     title: 'Theo hướng mũi tên, xe nào được quyền đi trước?',
-    fin: 'Đáp án: Xe con (B) ✔',
-    signs: { SW: 'prio', NW: 'give', NE: 'give', SE: 'warnX' },
+    fin: 'Đáp án: Xe con (B) (gặp biển W.207a giao nhau với đường không ưu tiên) ✔',
+    signs: { SE: 'prioMain', NW: 'prioMain', SW: 'give', NE: 'give' },
     veh: [
       { type: 'car2', arm: 'SW', to: 'NW', rank: 1 },
       { type: 'blue', name: 'Xe con (B)', arm: 'SE', to: 'NW', rank: 0, m: 'v' },
@@ -1485,18 +1580,18 @@ const D = {
   },
   507: {
     title: 'Theo hướng mũi tên, những hướng nào xe gắn máy được phép đi?',
-    fin: 'Đáp án: Cả ba hướng (biển cấm mô tô và cấm ô tô không cấm xe gắn máy) ✔',
-    signs: { NW: 'banCar', NE: 'banMoto' },
+    fin: 'Đáp án: Cả ba hướng (biển P.104 cấm mô tô và P.103a cấm ô tô không cấm xe gắn máy) ✔',
+    signsOut: { NW: 'banCar', NE: 'banMoto' },
     ego: { type: 'moped', arm: 'SW' },
     opts: [{ n: 1, to: 'SE' }, { n: 2, to: 'NE' }, { n: 3, to: 'NW' }],
     ok: [1, 2, 3]
   },
   508: {
-    arms: ['SW', 'NE'], signT: -2.0,
+    arms: ['SW', 'NE', 'NW'], noZebra: 1, noStopLine: 1, signT: 1.8,
     title: 'Xe nào đỗ vi phạm quy tắc giao thông?',
-    fin: 'Đáp án: Cả hai xe (biển phụ mũi tên dọc cấm dừng đỗ cả trước và sau biển) ✔',
+    fin: 'Đáp án: Cả hai xe (biển P.130 kèm biển phụ ↕ cấm dừng và đỗ cả trước và sau biển) ✔',
     signs: { SW: ['nopark', 'arrowV'] },
-    veh: [park('truck', 'SW', -8.8, 2.4, 'x'), park('moto', 'SW', 4.8, 2.8, 'x')]
+    veh: [park('truck', 'SW', -5.5, 2.3, 'x'), park('moto', 'SW', 8.0, 2.7, 'x')]
   },
   509: {
     arms: ['SW', 'NE'], zebra: 1, zebraT: -4.2, zebraBox: 1,
@@ -1517,7 +1612,13 @@ const D = {
     fin: 'Đáp án: Chỉ hướng 1 (nhánh có biển cấm đi vào) ✔',
     rsigns: [{ a: 270, type: 'noentry' }],
     ego: { type: 'blue', ring: 150, name: 'Xe con' },
-    opts: [{ n: 1, ring: 270 }, { n: 2, ring: 345 }, { n: 3, ring: 60 }, { n: 4, ring: 150 }, { n: 5, ring: 205 }],
+    opts: [
+      { n: 1, ring: 270, rOff: 1.9 },
+      { n: 2, ring: 345, rOff: 0.95 },
+      { n: 3, ring: 60, rOff: 0 },
+      { n: 4, ring: 150, rOff: -0.95 },
+      { n: 5, ring: 205, rOff: -1.9 }
+    ],
     ok: [2, 3, 4, 5]
   },
   512: {
@@ -1534,9 +1635,9 @@ const D = {
     fin: 'Đáp án: Cả hai xe đều đúng (biển chỉ cấm ô tô tải vượt) ✔',
     signs: { SW: 'banOvtT' },
     veh: [
-      { type: 'vanW', arm: 'SW', tr: [[-6, 1.9], [36, 1.9]], rank: 0, delay: -2.8, sp: 2.6, noArrow: 1 },
-      { type: 'car', arm: 'SW', tr: [[-18, 1.9], [-11, 1.9], [-6, -1.9], [10, -1.9], [16, 1.9], [38, 1.9]], rank: 0, m: 'v' },
-      { type: 'bus', arm: 'SW', tr: [[-29, 1.9], [-21, 1.9], [-15, -1.9], [18, -1.9], [24, 1.9], [38, 1.9]], rank: 1.2, m: 'v', noArrow: 1 }
+      { type: 'vanW', arm: 'SW', tr: [[-6, 1.9], [36, 1.9]], rank: 0, delay: -2.8, sp: 1.6, noArrow: 1 },
+      { type: 'car', arm: 'SW', tr: [[-18, 1.9], [-11, 1.9], [-6, -1.9], [16, -1.9], [22, 1.9], [38, 1.9]], rank: 0, m: 'v' },
+      { type: 'bus', arm: 'SW', tr: [[-29, 1.9], [-21, 1.9], [-15, -1.9], [32, -1.9], [38, 1.9], [46, 1.9]], sp: 7.4, rank: 1.2, m: 'v', noArrow: 1 }
     ]
   },
   514: {
@@ -1646,8 +1747,8 @@ const D = {
   },
   525: {
     title: 'Xe nào được quyền đi trước trong trường hợp này?',
-    fin: 'Đáp án: Xe mô tô (đi trên đường ưu tiên) ✔',
-    signs: { SW: 'prio', SE: 'prio', NW: 'give', NE: 'give' },
+    fin: 'Đáp án: Xe mô tô (đi trên đường ưu tiên theo biển I.401 + biển phụ) ✔',
+    signs: { SW: ['prio', 'pSR'], SE: ['prio', 'pSL'], NW: ['give', 'pTR'], NE: ['give', 'pTL'] },
     veh: [
       { type: 'blue', name: 'Xe con', arm: 'NE', to: 'SW', rank: 1 },
       { type: 'moto', arm: 'SE', to: 'SW', rank: 0, m: 'v' }
@@ -1664,13 +1765,21 @@ const D = {
     title: 'Xe nào vi phạm quy tắc giao thông?',
     fin: 'Đáp án: Xe con (quay đầu đè qua vạch vàng liền tim đường) ✔',
     extra: g => {
-      const [cx, cz] = wp('S', -2.5, 1.4);
-      for (let i = 0; i < 10; i++) { const a = i * PI / 5; cone(g, cx + Math.cos(a) * 1.35, cz + Math.sin(a) * 1.35); }
+      /* Vòng cọc tiêu đặt gọn đúng tâm vạch vàng tim đường (r = 0) để xe lưu thông thoáng hai bên */
+      const [cx, cz] = wp('S', -2.5, 0);
+      for (let i = 0; i < 10; i++) {
+        const a = i * PI / 5;
+        const cg = new THREE.Group();
+        cone(cg, 0, 0);
+        cg.scale.setScalar(0.68);
+        cg.position.set(cx + Math.cos(a) * 0.92, 0, cz + Math.sin(a) * 0.92);
+        g.add(cg);
+      }
     },
     veh: [
-      { type: 'moto', arm: 'SW', tr: [[-9.5, 2.0], [-4.5, 3.1], [0.5, 3.1], [6, 1.9], [30, 1.9]], rank: 0, m: 'v' },
+      { type: 'moto', arm: 'SW', tr: [[-10.5, 2.0], [-5.2, 2.65], [0.5, 2.65], [6.5, 1.9], [30, 1.9]], rank: 0, m: 'v' },
       { type: 'bus', arm: 'SW', tr: [[6, 1.9], [36, 1.9]], rank: 0, m: 'v' },
-      { type: 'blue', name: 'Xe con', arm: 'NE', tr: [[-4, 1.9], [5, 1.9], [8.5, 0], [5, -2.0], [-22, -2.0]], rank: 0.4, m: 'x' }
+      { type: 'blue', name: 'Xe con', arm: 'NE', tr: [[-5.0, 1.9], [4.5, 1.9], [8.0, 0], [4.5, -2.0], [-22, -2.0]], rank: 0.4, m: 'x' }
     ]
   },
   528: {
@@ -1708,16 +1817,16 @@ const D = {
     title: 'Xe nào vượt đúng quy tắc giao thông?',
     fin: 'Đáp án: Xe con (vượt phía vạch đứt); xe khách đè vạch liền vi phạm ✔',
     veh: [
-      { type: 'vanW', arm: 'SW', tr: [[4, 1.9], [36, 1.9]], rank: 0, delay: -2.5, sp: 2.4, noArrow: 1 },
-      { type: 'car', arm: 'SW', tr: [[-7, 1.9], [-2, 1.9], [3, -1.8], [15, -1.8], [21, 1.9], [38, 1.9]], rank: 0, m: 'v' },
-      { type: 'blueT', arm: 'NE', tr: [[0, 1.9], [34, 1.9]], rank: 0, delay: -2.5, sp: 2.4, noArrow: 1 },
-      { type: 'bus', arm: 'NE', tr: [[-13, 1.9], [-7, 1.9], [-2, -1.8], [14, -1.8], [20, 1.9], [36, 1.9]], rank: 0.6, m: 'x' }
+      { type: 'vanW', arm: 'SW', tr: [[4, 1.9], [36, 1.9]], rank: 0, delay: -2.5, sp: 1.6, noArrow: 1 },
+      { type: 'car', arm: 'SW', tr: [[-7, 1.9], [-2, 1.9], [3, -1.8], [24, -1.8], [30, 1.9], [42, 1.9]], rank: 0, m: 'v' },
+      { type: 'blueT', arm: 'NE', tr: [[0, 1.9], [34, 1.9]], rank: 0, delay: -2.5, sp: 1.6, noArrow: 1 },
+      { type: 'bus', arm: 'NE', tr: [[-13, 1.9], [-7, 1.9], [-2, -1.8], [28, -1.8], [34, 1.9], [44, 1.9]], sp: 7.4, rank: 2.2, m: 'x' }
     ]
   },
   532: {
-    signs: { NW: 'noentry', SW: 'banU' },
+    signs: { SW: 'banLU' }, signsOut: { NW: 'noentry' },
     title: 'Đi theo hướng mũi tên, xe nào vi phạm quy tắc giao thông?',
-    fin: 'Đáp án: Xe tải (quay đầu tại nơi có biển cấm quay đầu) ✔',
+    fin: 'Đáp án: Xe tải (quay đầu tại nơi có biển P.124c cấm rẽ trái và quay đầu) ✔',
     veh: [
       { type: 'truck', arm: 'SW', to: 'SW', rank: 1, m: 'x' },
       { type: 'fire', arm: 'SE', to: 'NW', rank: 0, m: 'v' }
@@ -1725,7 +1834,7 @@ const D = {
   },
   533: {
     arms: ['SW', 'NE', 'SE'],
-    order: 1, signs: { SW: 'warnSideR', NE: 'warnSideL' },
+    order: 1, signs: { SW: 'warnSideR', SE: 'warnT' },
     title: 'Thứ tự các xe đi như thế nào là đúng quy tắc giao thông?',
     fin: 'Đáp án: Xe tải → xe khách → xe con ✔',
     veh: [
@@ -1740,8 +1849,8 @@ const D = {
     fin: 'Đáp án: Xe khách và xe tải cùng đi trước, rồi xe con ✔',
     veh: [
       { type: 'bus', arm: 'SW', to: 'SE', rank: 0 },
-      { type: 'truck', arm: 'SE', to: 'NE', rank: 0 },
-      { type: 'blue', name: 'Xe con', arm: 'NE', to: 'SE', rank: 1 }
+      { type: 'truck', arm: 'SE', to: 'NE', rank: 0.8 },
+      { type: 'blue', name: 'Xe con', arm: 'NE', to: 'SE', rank: 1.8 }
     ]
   },
   535: {
@@ -1753,20 +1862,20 @@ const D = {
     ok: [1, 2, 3]
   },
   536: {
-    order: 1, signs: { SW: 'give', SE: 'warnX', NW: 'warnX', NE: 'give' },
+    order: 1, signs: { SW: 'give', SE: 'prioMain', NW: 'prioMain', NE: 'give' },
     title: 'Theo hướng mũi tên, thứ tự các xe đi như thế nào là đúng?',
     fin: 'Đáp án: Xe công an → xe con → xe tải → xe khách ✔',
     veh: [
       { type: 'police', arm: 'NE', to: 'SW', rank: 0 },
-      { type: 'blue', name: 'Xe con', arm: 'SE', to: 'NW', rank: 1 },
-      { type: 'truck', arm: 'NW', to: 'SW', rank: 2 },
-      { type: 'bus', arm: 'SW', to: 'NE', rank: 3 }
+      { type: 'blue', name: 'Xe con', arm: 'SE', to: 'SW', rank: 1 },
+      { type: 'truck', arm: 'NW', to: 'NE', rank: 2 },
+      { type: 'bus', arm: 'SW', to: 'NW', rank: 3 }
     ]
   },
   537: {
-    signs: { SE: 'banL' }, signsOut: { NW: 'banMoto' },
+    signs: { SE: 'banL' }, signsOut: { NW: 'banTractor' },
     title: 'Những hướng nào ô tô tải được phép đi?',
-    fin: 'Đáp án: Hướng 1, 3 và 4 (biển cấm rẽ trái cấm hướng 2) ✔',
+    fin: 'Đáp án: Hướng 1, 3 và 4 (biển cấm rẽ trái cấm hướng 2; biển hướng 4 là cấm máy kéo) ✔',
     ego: { type: 'truck', arm: 'SE' },
     opts: [{ n: 1, to: 'NE' }, { n: 2, to: 'SW' }, { n: 3, to: 'SE' }, { n: 4, to: 'NW' }],
     ok: [1, 3, 4]
@@ -1874,13 +1983,13 @@ const D = {
   },
   547: C({
     lights: [{ arm: 'SW', c: 'g' }, { arm: 'NE', c: 'g' }, { arm: 'SE', c: 'r' }, { arm: 'NW', c: 'r' }],
-    egoRank: 1, egoBlinkL: 1,
+    egoRank: 2.2, egoBlinkL: 1,
     title: 'Người lái xe điều khiển xe rẽ trái như thế nào là đúng quy tắc giao thông?',
     fin: 'Đáp án: Nhường đường cho xe buýt và xe tải đi thẳng ✔',
     opts: [{ to: 'NW' }], ok: [],
     veh: [
       { type: 'bus', arm: 'NE', to: 'SW', rank: 0 },
-      { type: 'truck', arm: 'NE', to: 'NW', rank: 0.3 }
+      { type: 'truck', arm: 'SE', to: 'NW', st: -7.8, rank: 1.2 }
     ]
   }),
   548: {
@@ -1928,8 +2037,8 @@ const D = {
     arms: ['SW', 'NE'],
     title: 'Khi muốn vượt xe tải, người lái xe phải làm gì là đúng quy tắc giao thông?',
     fin: 'Đáp án: Bật tín hiệu đèn/còi, đủ điều kiện an toàn mới tăng tốc vượt ✔',
-    opts: [{ tr: [[-8.6, 1.9], [-4, 1.9], [0, -1.9], [12, -1.9], [18, 1.9], [34, 1.9]] }],
-    veh: [{ type: 'vanW', arm: 'SW', tr: [[-1.5, 1.9], [60, 1.9]], sp: 2.6, rank: 0, noArrow: 1 }]
+    opts: [{ tr: [[-9.5, 1.9], [-6.8, -1.9], [20, -1.9], [28, 1.9], [42, 1.9]] }],
+    veh: [{ type: 'vanW', arm: 'SW', tr: [[0.5, 1.9], [60, 1.9]], sp: 2.0, rank: 0, noArrow: 1 }]
   }),
   553: {
     hw: 9, cam: [30, 30, 30, 0, 0, 0], zf: 0.9,
@@ -1960,17 +2069,17 @@ const D = {
     ]
   },
   555: C({
-    noEgoArrow: 1,
+    noEgoArrow: 1, egoSp: 4.1,
     title: 'Người lái xe có được phép vượt xe tải để đi thẳng trong trường hợp này không?',
     fin: 'Đáp án: Cấm vượt (ở nơi đường giao nhau) ✔',
-    opts: [{ tr: [[-12.5, 1.9], [28, 1.9]] }],
+    opts: [{ tr: [[-12.5, 1.9], [20, 1.9]] }],
     veh: [{ type: 'vanW', arm: 'SW', tr: [[-4.5, 1.9], [46, 1.9]], sp: 4.5, rank: 0, noArrow: 1 }]
   }),
   556: C({
-    signs: { SW: 'give' }, noEgoArrow: 1,
+    signs: { SW: 'give' }, noEgoArrow: 1, egoSp: 4.1,
     title: 'Bạn có được phép vượt xe mô tô phía trước không?',
     fin: 'Đáp án: Không được vượt (gần vạch người đi bộ & nơi giao nhau) ✔',
-    opts: [{ tr: [[-12.5, 1.9], [28, 1.9]] }],
+    opts: [{ tr: [[-12.5, 1.9], [20, 1.9]] }],
     veh: [{ type: 'moto', arm: 'SW', tr: [[-6.0, 2.7], [46, 2.7]], sp: 4.5, rank: 0, noArrow: 1 }]
   }),
   557: C({
@@ -1985,14 +2094,13 @@ const D = {
     ]
   }),
   558: C({
-    arms: ['SW', 'NE'], hw: 5.2, signT: -5.2, signs: { SW: 'nopark' }, egoStill: 1, noEgoArrow: 1,
+    arms: ['SW', 'NE'], hw: 5.2, signT: -3.2, signs: { SW: ['nopark', 'arrowV'] }, egoStill: 1, noEgoArrow: 1,
     title: 'Bạn được dừng xe ở vị trí nào trong tình huống này?',
-    fin: 'Đáp án: Không được dừng (biển cấm dừng và đỗ xe) ✔',
+    fin: 'Đáp án: Không được dừng (biển P.130 kèm biển phụ ↕ cấm dừng và đỗ cả trước và sau biển) ✔',
     opts: [{ tr: [[-13.0, 1.6], [-9.0, 1.6]] }],
     veh: [
-      { type: 'sed', name: 'Vị trí A', arm: 'SW', park: [-1.0, -3.6, 1], m: 'x' },
-      { type: 'blue', name: 'Vị trí B', arm: 'SW', park: [-6.8, 3.8], m: 'x' },
-      { type: 'car4', name: 'Vị trí C', arm: 'SW', park: [2.0, 3.8], m: 'x' }
+      { type: 'blue', name: 'Vị trí A (trước biển)', arm: 'SW', park: [-8.0, 3.6], m: 'x' },
+      { type: 'sed', name: 'Vị trí B (sau biển)', arm: 'SW', park: [1.8, 3.6], m: 'x' }
     ]
   }),
   559: {
@@ -2026,7 +2134,7 @@ const D = {
     lights: [{ arm: 'SW', gantry: 1, cols: [GR, RED, GR], glyphs: gl }, { arm: 'NE', gantry: 1, cols: [GR, RED, GR], glyphs: gl }],
     veh: [
       { type: 'bus', arm: 'SW', to: 'NE', r0: 1.5, m: 'x', rank: 1 },
-      { type: 'truck', arm: 'SW', to: 'NW', r0: 4.5, xr: 4.5, m: 'x', rank: 1.2 },
+      { type: 'truck', arm: 'SW', to: 'NW', r0: 4.5, xr: 4.5, m: 'x', rank: 2.2 },
       { type: 'blue', name: 'Xe con', arm: 'SW', to: 'SE', r0: 7.5, xr: 7.5, m: 'v', rank: 0 },
       { type: 'moto', arm: 'NE', to: 'NW', r0: 7.5, xr: 7.5, m: 'v', rank: 0.2 },
       { type: 'moto', arm: 'NE', to: 'SW', r0: 4.5, still: 1, noArrow: 1 }
@@ -2050,17 +2158,17 @@ const D = {
     fin: 'Đáp án: Xe khách, xe tải ✔',
     lights: [{ arm: 'SW', gantry: 1, cols: [RED, GR, RED], glyphs: gl }, { arm: 'NE', gantry: 1, cols: [RED, GR, RED], glyphs: gl }],
     veh: [
-      { type: 'bus', arm: 'SW', to: 'NW', r0: 1.5, m: 'x', rank: 1 },
-      { type: 'truck', arm: 'SW', to: 'SE', r0: 4.5, xr: 7.5, m: 'x', rank: 1.3 },
-      { type: 'truck', arm: 'NE', to: 'SW', r0: 7.5, m: 'v', rank: 0 },
-      { type: 'blue', name: 'Xe con', arm: 'NE', to: 'SW', r0: 4.5, m: 'v', rank: 0.3 }
+      { type: 'bus', arm: 'SW', to: 'NE', r0: 1.5, m: 'x', rank: 1 },
+      { type: 'truck', arm: 'SW', to: 'NW', r0: 4.5, xr: 4.5, m: 'x', rank: 2.0 },
+      { type: 'truck', arm: 'NE', to: 'SE', r0: 7.5, xr: 4.5, m: 'x', rank: 3.2 },
+      { type: 'blue', name: 'Xe con', arm: 'NE', to: 'SW', r0: 4.5, m: 'v', rank: 0 }
     ]
   },
   564: C({
     arms: ['SW', 'NE'],
     title: 'Để tránh xe phía trước bị hỏng đột xuất trên đường, người lái xe phải làm gì?',
     fin: 'Đáp án: Quan sát trước-sau, đủ điều kiện an toàn, bật tín hiệu rồi vượt ✔',
-    opts: [{ tr: [[-8.6, 1.9], [-5, 1.9], [-1, -1.6], [8, -1.6], [13, 1.9], [34, 1.9]] }],
+    opts: [{ tr: [[-10.5, 1.9], [-7.2, -1.8], [6, -1.8], [12, 1.9], [34, 1.9]] }],
     veh: [
       { type: 'carCyan', name: 'Xe hỏng', arm: 'SW', park: [-2.0, 2.2], m: 'x' },
       { type: 'ped', arm: 'SW', park: [-2.2, 4.9], noBadge: 1 },
@@ -2111,11 +2219,11 @@ const D = {
   }),
   569: C({
     lights: [{ arm: 'SW', c: 'r' }, { arm: 'NE', c: 'r' }, { arm: 'SE', c: 'g' }, { arm: 'NW', c: 'g' }],
-    egoBlinkR: 1, cam: [9, 15, 27, 3, 0.8, 3], zf: 0.86,
+    egoBlinkR: 1, cam: [7.8, 12.5, 29.5, 3.4, 0.8, 4.0], zf: 0.9,
     title: 'Xe nào phải dừng lại trong trường hợp này?',
     fin: 'Đáp án: Xe con (đèn đỏ) phải dừng; xe của bạn rẽ phải theo nhánh rẽ riêng ✔',
     extra: g => {
-      /* nhánh rẽ phải riêng + đảo dẫn hướng ở góc gần bên phải */
+      /* nhánh rẽ phải riêng + đảo dẫn hướng tam giác ở góc gần bên phải */
       const P = SLIP569();
       for (let i = 1; i < P.length; i++) {
         const [x0, z0] = P[i - 1], [x1, z1] = P[i], L = Math.hypot(x1 - x0, z1 - z0);
@@ -2126,27 +2234,29 @@ const D = {
       const co = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.34, bevelEnabled: false }), M(0x6fae4f)); co.rotation.x = -PI / 2; co.scale.set(0.93, 0.93, 1); co.position.set(0.45, 0, 0.45); g.add(co);
     },
     opts: [{ tr: SLIP569().map(([x, z]) => [-z, x]) }],
-    ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW' },
+    ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', st: -22.5 },
     veh: [{ type: 'car3', name: 'Xe con', arm: 'SW', to: 'NE', st: -9.0, still: 1, noArrow: 1, m: 'x' }]
   }),
   570: C({
     hw: 5.4, solidApproach: 1,
+    cam: [5.4, 13.4, 28.8, 1.5, 0.8, 3.5], zf: 0.88,
     lights: [{ arm: 'SW', c: 'gg' }, { arm: 'NE', c: 'g' }, { arm: 'SE', c: 'r' }, { arm: 'NW', c: 'r' }],
     title: 'Xe của bạn được đi theo hướng nào trong trường hợp này?',
     fin: 'Đáp án: Đi thẳng, rẽ trái (đang ở làn mũi tên thẳng + rẽ trái) ✔',
     extra: g => { ra(g, 1.35, 11.4, 'SL'); ra(g, 4.05, 11.4, 'R'); },
-    ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', r0: 1.35 },
+    ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', r0: 1.35, st: -16.8 },
     opts: [{ n: 1, to: 'NE', xr: 1.5 }, { n: 2, to: 'NW', xr: 1.8 }, { n: 3, to: 'SE', xr: 4.0 }],
     ok: [1, 2], veh: []
   }),
   571: C({
     hw: 5.4, solidApproach: 1, egoStill: 1, noEgoArrow: 1,
+    cam: [5.4, 13.4, 28.8, 1.5, 0.8, 3.5], zf: 0.88,
     lights: [{ arm: 'SW', c: 'rg' }, { arm: 'NE', c: 'r' }, { arm: 'SE', c: 'g' }, { arm: 'NW', c: 'g' }],
     title: 'Xe của bạn được đi theo hướng nào trong trường hợp này?',
     fin: 'Đáp án: Dừng lại trước vạch dừng và đi thẳng hoặc rẽ trái khi đèn xanh ✔',
     extra: g => { ra(g, 1.35, 11.4, 'SL'); ra(g, 4.05, 11.4, 'R'); },
-    ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', r0: 1.35 },
-    opts: [{ tr: [[-11.0, 1.35], [-9.4, 1.35]] }],
+    ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', r0: 1.35, st: -16.8 },
+    opts: [{ tr: [[-16.8, 1.35], [-14.2, 1.35]] }],
     veh: []
   }),
   572: C({
@@ -2198,11 +2308,11 @@ const D = {
     ]
   }),
   577: C({
-    arms: ['SW', 'NE'], noEgoArrow: 1,
+    arms: ['SW', 'NE'], noEgoArrow: 1, egoSp: 3.1,
     ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', st: -14.5 },
     title: 'Bạn xử lý như thế nào khi lái xe ô tô vượt qua đoàn người đi xe đạp có tổ chức?',
     fin: 'Đáp án: Không được vượt đoàn người đi xe đạp có tổ chức ✔',
-    opts: [{ tr: [[-14.5, 1.9], [18, 1.9]] }],
+    opts: [{ tr: [[-14.5, 1.9], [10, 1.9]] }],
     veh: [
       { type: 'cyc', arm: 'SW', tr: [[-1.5, 2.0], [50, 2.0]], sp: 3.5, rank: 0, noArrow: 1 },
       { type: 'cyc', arm: 'SW', tr: [[-3.5, 3.0], [50, 3.0]], sp: 3.5, rank: 0, noArrow: 1, noBadge: 1 },
@@ -2216,8 +2326,8 @@ const D = {
     fin: 'Đáp án: Ý 1 và ý 2 — chuyển làn trái nếu an toàn; nếu có xe xin vượt thì giảm tốc, ở lại làn ✔',
     opts: [{ tr: [[-13.5, 3.8], [-8.5, 3.8]] }],
     veh: [
-      { type: 'vanR', name: 'Xe đang lùi', arm: 'SW', tr: [[4.5, 3.8], [2.0, 4.4], [-0.5, 5.4]], rev: 1, sp: 1.5, rank: 0, noArrow: 1 },
-      { type: 'sed', name: 'Xe con', arm: 'SW', tr: [[-4.5, 3.8], [4, 1.4], [52, 1.4]], blinkL: 1, sp: 5.2, rank: 0, noArrow: 1 }
+      { type: 'vanR', name: 'Xe đang lùi', arm: 'SW', tr: [[7.5, 3.8], [5.0, 4.4], [2.5, 5.4]], rev: 1, sp: 1.5, rank: 0, noArrow: 1 },
+      { type: 'sed', name: 'Xe con', arm: 'SW', tr: [[-4.5, 3.8], [-1.0, 1.2], [52, 1.2]], blinkL: 1, sp: 5.2, rank: 0, noArrow: 1 }
     ]
   }),
   579: C({
@@ -2227,7 +2337,7 @@ const D = {
     fin: 'Đáp án: Giảm tốc độ, dừng lại nhường đường ✔',
     opts: [{ tr: [[-12.5, 2.0], [-8.8, 2.0]] }],
     veh: [
-      { type: 'vanW', arm: 'SW', park: [7.5, 4.6], noBadge: 1 },
+      { type: 'vanW', arm: 'SW', park: [11.0, 4.6], noBadge: 1 },
       { type: 'vanR', name: 'Xe lùi ra', arm: 'SW', tr: [[2.5, 4.6], [0.5, 3.2], [-1.5, 2.0]], rev: 1, sp: 1.5, rank: 0, m: 'v', noArrow: 1 }
     ]
   }),
@@ -2364,17 +2474,23 @@ const D = {
     title: 'Các xe đi theo thứ tự nào là đúng quy tắc giao thông đường bộ?',
     fin: 'Đáp án: Xe của bạn → xe tải → xe đạp ✔',
     opts: [{ to: 'NE' }],
-    veh: [{ type: 'vanW', arm: 'NW', to: 'SE', rank: 1 }, { type: 'cyc', arm: 'NE', to: 'SE', rank: 2 }]
+    veh: [{ type: 'vanW', arm: 'NW', to: 'NE', rank: 1 }, { type: 'cyc', arm: 'NE', to: 'SE', rank: 2 }]
   }),
   594: C({
     arms: ['SW', 'NW', 'SE'], egoBlinkL: 1,
+    cam: [2.6, 8.6, 31.5, 0.3, 0.8, 3.5], zf: 0.92,
+    ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', st: -21.5 },
     title: 'Để điều khiển xe rẽ trái, bạn chọn hướng đi nào dưới đây?',
-    fin: 'Đáp án: Hướng 1 (đi qua tâm nút giao rồi rẽ vào làn bên phải) ✔',
-    opts: [{ n: 1, mv: 'L', xr: 1.9 }, { n: 2, tr: [[-10.6, 1.9], [-8.4, 1.4], [-6.4, -0.6], [-4.4, -1.9], [-1.4, -3.4], [1.9, -6.0], [1.9, -30]] }], optR: 10.5, tagAt: 0.36,
+    fin: 'Đáp án: Hướng 1 (đi hết phần đường bên phải đến ngã ba rồi rẽ trái; hướng 2 rẽ sớm cán qua vạch vàng là sai) ✔',
+    opts: [
+      { n: 1, tr: [[-21.5, 1.9], [-12.0, 1.9], [-4.5, 1.9], [-0.4, 1.2], [1.9, -2.8], [1.9, -30]] },
+      { n: 2, tr: [[-21.5, 1.9], [-18.2, 1.6], [-13.8, -1.7], [-5.2, -1.9], [-0.4, -3.2], [1.9, -7.2], [1.9, -30]] }
+    ],
+    optR: 25, tagAt: 0.28,
     ok: [1], veh: []
   }),
   595: C({
-    arms: ['SW', 'NE'], night: 1, noEgoArrow: 1,
+    arms: ['SW', 'NE'], night: 1, noEgoArrow: 1, egoSp: 3.6,
     ego: { type: 'ego', name: 'Xe của bạn', arm: 'SW', st: -13.5 },
     extra: g => {
       [-24, -10, 4, 18].forEach(z => {
@@ -2439,7 +2555,7 @@ const D = {
     fin: 'Đáp án: Không được vượt (xe phía trước đang vượt xe khác) ✔',
     veh: [
       { type: 'cont', arm: 'SW', tr: [[-1, 2.0], [70, 2.0]], sp: 3.6, rank: 0, noArrow: 1 },
-      { type: 'carCyan', name: 'Xe xanh', arm: 'SW', tr: [[-15.5, 2.0], [-11, 2.0], [-7, -2.0], [15, -2.0], [22, 2.0], [70, 2.0]], sp: 6.2, rank: 0 },
+      { type: 'carCyan', name: 'Xe xanh', arm: 'SW', tr: [[-15.5, 2.0], [-11, 2.0], [-7, -2.0], [32, -2.0], [40, 2.0], [74, 2.0]], sp: 6.6, rank: 0 },
       { type: 'car2', name: 'Xe đỏ', arm: 'SW', tr: [[-24, 2.0], [-18, 2.0], [-14, -2.0], [-6, -2.0]], sp: 5.0, rank: 1.2, m: 'x', noArrow: 1 }
     ]
   },
@@ -2459,9 +2575,9 @@ const D = {
     title: 'Xe container đang rẽ phải, xe con màu xanh và xe máy phía sau đi như thế nào để an toàn?',
     fin: 'Đáp án: Giảm tốc độ, chờ xe container rẽ xong rồi tiếp tục đi ✔',
     veh: [
-      { type: 'cont', name: 'Xe container', arm: 'SW', to: 'SE', r0: 2.2, xr: 4.2, st: -6.5, sp: 3.4, rank: 0 },
-      { type: 'blue', name: 'Xe con', arm: 'SW', park: [-20.5, 1.8], m: 'v' },
-      { type: 'moto', name: 'Xe máy', arm: 'SW', park: [-18.5, 4.1], m: 'v' },
+      { type: 'cont', name: 'Xe container', arm: 'SW', tr: [[-7.6, 2.0], [-5.4, 2.2], ...bez([-5.4, 2.2], [-3.2, 2.4], [-3.2, 8.8], 12), [-3.2, 34]], blinkR: 1, sp: 3.4, rank: 0 },
+      { type: 'blue', name: 'Xe con', arm: 'SW', park: [-21.2, 1.8], m: 'v' },
+      { type: 'moto', name: 'Xe máy', arm: 'SW', park: [-19.2, 4.2], m: 'v' },
       { type: 'car2', name: 'Xe đỏ', arm: 'SE', park: [-12.8, 2.2], noBadge: 1 },
       { type: 'moto', arm: 'NE', park: [-11.5, 2.2], noBadge: 1 }
     ]
@@ -2509,9 +2625,9 @@ S[590] = g => {
   const bd = badge(g, 'Xe của bạn', '#0284c7'); bd.scale.setScalar(1.6);
   /* xe ngược chiều khuất sau đồi */
   const opp = truck('box', 0xc0392b); g.add(opp);
-  const oppP = []; oppP.push([R + 26, -R - 1.9], [R, -R - 1.9]);
-  for (let a = PI * 1.5; a >= PI - 1e-6; a -= PI / 24) { const r = R + 1.9; oppP.push([R + Math.cos(a) * r, Math.sin(a) * r]); }
-  oppP.push([-1.9, 10], [-1.9, 36]);
+  const oppP = []; oppP.push([R + 26, -R - 2.3], [R, -R - 2.3]);
+  for (let a = PI * 1.5; a >= PI - 1e-6; a -= PI / 24) { const r = R + 2.3; oppP.push([R + Math.cos(a) * r, Math.sin(a) * r]); }
+  oppP.push([-2.3, 10], [-2.3, 36]);
   const keys = (P, t0, sp) => { const ks = [[0, P[0][0], P[0][1]]]; let t = t0; ks.push([t0, P[0][0], P[0][1]]); for (let i = 1; i < P.length; i++) { t += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / sp(i); ks.push([t, P[i][0], P[i][1]]); } return ks; };
   const eK = keys(egoP, 1.2, i => (i < 3 ? 5.5 : 3.2));
   const oK = keys(oppP, 2.2, () => 5.2);

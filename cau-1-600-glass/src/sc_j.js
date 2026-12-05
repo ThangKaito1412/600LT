@@ -40,7 +40,7 @@ const hw = g => {
   box(g, 120, 0.04, 3.0, 0x4b515c, 0, 0.025, 9.1);
   barrierRail(g, -60, 60, 10.9); barrierRail(g, -60, 60, -10.9);
 };
-const RC = g => { road(g); const rc = railCross(g, 0); const tr = train(g); tr.position.set(0, 0, -80); return { rc, tr }; };
+const RC = g => { road(g, { clearBands: [[-6, 6]] }); const rc = railCross(g, 0); const tr = train(g); tr.position.set(0, 0, -80); return { rc, tr }; };
 
 /* --- Phương tiện chuyên biệt cho hạng GPLX & vận tải --- */
 export function van16(col = 0x2a9d6f) {
@@ -223,7 +223,7 @@ export function speedZoneStage(spec) {
 
 /* 101 */ S[101] = g => { const { rc, tr } = RC(g); const k = kit(g); const c = car(0xd23b2f); c.position.set(0, 0, 3.6); c.rotation.y = PI / 2; g.add(c); const p = person(0x2a7bd0); g.add(p);
   lines(k, [['Xe hỏng ngay trên đường ngang, KHÔNG thể dời ngay ⚠', -12, 6, 3.6, 'warn', 12, 0.3, 4], ['Phải NGAY LẬP TỨC báo hiệu để dừng tàu (và đưa người, tài sản ra xa) ✔ → đáp án 1', -8, 6, 0, 'ok', 14, 4, 12]]);
-  return { cam: [-10, 14, 24, 0, 0, 2], zf: 0.7, dur: 12, update(t) { rc.set(1, t, t > 2); p.position.set(lerp(2, 0, seg(t, 2, 3.5)), 0, lerp(5.5, -14, seg(t, 2, 7.5))); p.rotation.y = PI; walk(p, t * 2); p.visible = t > 2; p.userData.armL.rotation.z = 2.5 + Math.sin(t * 8) * 0.4; tr.position.z = lerp(-80, -18, ss(seg(t, 4.5, 10.5))); k.upd(t); } }; };
+  return { cam: [-10, 14, 24, 0, 0, 2], zf: 0.7, dur: 12, update(t) { rc.set(1, t, t > 2); p.position.set(lerp(2.4, 3.4, seg(t, 2, 3.5)), 0, lerp(5.5, -14, seg(t, 2, 7.5))); p.rotation.y = PI; walk(p, t * 2); p.visible = t > 2; p.userData.armL.rotation.z = 2.5 + Math.sin(t * 8) * 0.4; tr.position.z = lerp(-80, -30, ss(seg(t, 4.5, 10.5))); k.upd(t); } }; };
 /* 102 */ S[102] = g => { const { rc, tr } = RC(g); const k = kit(g); const c = car(0x3b82f6); g.add(c);
   lines(k, [['① Hiệu lệnh của nhân viên gác chắn ⚠', -10, 6.4, 3.6, 'warn', 12, 0.3, 4], ['② Đèn đỏ nhấp nháy, chuông kêu ⚠', -10, 6.4, 3.6, 'warn', 12, 4, 8], ['③ Chắn đang dịch chuyển hoặc đã đóng ⚠', -10, 6.4, 3.6, 'warn', 12, 8, 12], ['Cả ba → phải DỪNG bên phải, trước vạch dừng ✔ → đáp án 4', 0, 9, 0, 'ok', 12, 11, 14]]);
   return { cam: [-10, 14, 24, 0, 0, 2], zf: 0.7, dur: 14, update(t) { const open = t < 3.2 ? 1 : t < 4.8 ? 1 - seg(t, 3.2, 4.8) : t < 11.2 ? 0 : seg(t, 11.2, 12.6); rc.set(open, t, t > 2.5 && t < 12.2); follow(c, [[0, -34, 3.6], [3.5, -7.4, 3.6], [12.5, -7.4, 3.6], [14, 18, 3.6]], t, 0, true); tr.position.z = lerp(-80, 80, seg(t, 5.2, 10.8)); k.upd(t); } }; };
@@ -310,7 +310,7 @@ export function speedZoneStage(spec) {
   return { cam: [-6, 12, 24, 0, 0, 3], zf: 0.7, dur: 12, update(t) { R(a, 0, 12, -16, 18, 5.6, t); k.upd(t); } }; };
 /* 116 */ S[116] = g => { hw(g); const k = kit(g); [-12, -6, 0, 6, 12].forEach((x, i) => { const c = car([0x3b82f6, 0xd23b2f, 0xf2b01e, 0x2a9d4a][i % 4]); c.position.set(x, 0, 5.6); c.rotation.y = PI / 2; g.add(c); }); const e = car(0x7a4bd0); g.add(e); const no = xmark(g, 0, 9.1, 4);
   lines(k, [['Ùn tắc trên cao tốc có làn dừng khẩn cấp ⚠', 0, 7, 5.4, 'warn', 11, 0.3, 4], ['KHÔNG được chạy vào làn dừng khẩn cấp để thoát ùn tắc ✘ → đáp án 2', 0, 7, 9.1, 'no', 14, 4, 12]]);
-  return { cam: [-6, 12, 24, 0, 0, 3], zf: 0.7, dur: 12, update(t) { follow(e, [[0, -16, 5.6], [3.5, -6, 9.1], [12, 8, 9.1]], t, 0, true); no.visible = !!window.__REV && t > 4; no.position.set(e.position.x, 4.4, 9.1); k.upd(t); } }; };
+  return { cam: [-6, 12, 24, 0, 0, 3], zf: 0.7, dur: 12, update(t) { follow(e, [[0, -18, 5.6], [1.4, -15, 9.1], [12, 8, 9.1]], t, 0, true); no.visible = !!window.__REV && t > 4; no.position.set(e.position.x, 4.4, 9.1); k.upd(t); } }; };
 /* 117 */ S[117] = g => { hw(g); mark(g, -6, 10.6, 36, 2.8, 0x4b515c, 0.03); const k = kit(g); const a = car(0x3b82f6), b = car(0xd23b2f); g.add(a, b);
   lines(k, [['① Bật tín hiệu xin vào, nhường xe đang chạy trên đường ✔', -8, 7, 9, 'ok', 13, 0.3, 4], ['② Quan sát xe sau; ③ có làn tăng tốc thì chạy trên đó trước ✔', -2, 7, 9, 'ok', 13, 4, 8.5], ['Cả ba ý ✔ → đáp án 4', 0, 10, 0, 'ok', 10, 8.5, 12.5]]);
   return { cam: [-6, 12, 24, 0, 0, 3], zf: 0.7, dur: 12.5, update(t) { follow(a, [[0, -18, 10.6], [5.5, -2, 10.6], [9, 6, 6.2], [12.5, 16, 5.6]], t, 0, true); blink(a.userData.bl, t, t < 8.5); R(b, 0, 12.5, -24, 20, 2.6, t); k.upd(t); } }; };

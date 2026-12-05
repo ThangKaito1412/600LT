@@ -3,10 +3,10 @@ import { kit, env } from './sc_a.js';
 import { policeCar } from './sc_c.js';
 const { THREE, PI, lerp, seg, ss, clamp, M, box, rbox, cyl, sph, car, truck, bus, moto, bike, person, police, walk, follow, tree, building, lamp, sign, asphalt, mark, dashX, dashZ, solidX, curb, glow, ring, median, barrierRail, xichlo, wheelchair, cow, zebra, cone, board, trafficLight, bas, tex, blink } = K;
 export { policeCar };
-export const road = g => { env(g, {}); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6); };
-export const road2 = g => { env(g, {}); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6, 0.12); solidX(g, 0.35, -60, 60, 0xf2d03a, 0.1); };
+export const road = (g, o = {}) => { env(g, o); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6); };
+export const road2 = (g, o = {}) => { env(g, o); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6, 0.12); solidX(g, 0.35, -60, 60, 0xf2d03a, 0.1); };
 export const cross = (g, o = {}) => {
-  env(g, { sidewalk: false, theme: o.theme });
+  env(g, { sidewalk: false, theme: o.theme, clearBands: [[-11, 11]] });
   asphalt(g, 0, 0, 14.4, 120);
   [[-34.2, 25.8], [34.2, 25.8]].forEach(([cx, w]) => {
     curb(g, cx, -7.9, w * 2, 1.4); curb(g, cx, 7.9, w * 2, 1.4);

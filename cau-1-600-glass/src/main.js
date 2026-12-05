@@ -4,7 +4,8 @@ import { SCENES } from './all.js';
 import { QS } from './data50.js';
 import { initFx } from './fx.js';
 import { initSync } from './sync.js';
-import { SUB_A, SUB_B1, CRIT_A, CRIT_B1 } from './subsets.js';
+import { SUB_A, SUB_B1, CRIT_A, CRIT_B1, FREQ_WRONG } from './subsets.js';
+import { THEORY_TOPICS } from './theory3d.js';
 
 /* ================= tiện ích ================= */
 const $ = s => document.querySelector(s);
@@ -38,7 +39,8 @@ const CAT = {
 };
 const grad = c => `linear-gradient(135deg,${c[0]},${c[1]})`;
 const L = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
-const DB = Object.assign({ ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, set: {}, last: 0 }, L('gplx3d_v2', {}));
+const DB = Object.assign({ ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, set: {}, last: 0, theory: {} }, L('gplx3d_v2', {}));
+DB.theory = DB.theory || {};
 DB.set = Object.assign({ theme: 'auto', hq: 1, show3d: 1, fs: 1, cls: null, reg: 'now', fx: 'auto', rail: 1 }, DB.set);
 /* chuyển động: auto = theo cài đặt của máy, on/off = do người học chọn */
 const rmq = matchMedia('(prefers-reduced-motion:reduce)');
@@ -94,22 +96,39 @@ const compText = r => compFor(r).map(x => x[1] + ' ' + POOL[x[0]][0]).concat(['1
 
 
 /* ================= 3D engine ================= */
+const isSoftwareGl = (() => {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch (e) { return false; }
+})();
 const canvas = document.createElement('canvas'); canvas.id = 'cv';
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isSoftwareGl });
+renderer.shadowMap.enabled = !isSoftwareGl; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
 const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.02; controls.minDistance = 4; controls.maxDistance = 90;
-let scene = null, cur = null, T = 0, playing = true, last = performance.now(), stageOn = false, sceneIdx = -1;
-const setPR = () => renderer.setPixelRatio(DB.set.hq ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+controls.enableDamping = !isSoftwareGl; controls.maxPolarAngle = Math.PI / 2.02; controls.minDistance = 4; controls.maxDistance = 90;
+let scene = null, cur = null, T = 0, playing = true, last = performance.now(), stageOn = false, sceneIdx = -1, theoryKey = null;
+const setPR = () => renderer.setPixelRatio(isSoftwareGl ? 1 : (DB.set.hq ? Math.min(window.devicePixelRatio || 1, 2) : 1));
 setPR();
 function disposeScene(s) { s.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } }); }
 function resize() { const v = $('#stView'); if (!v) return; const w = v.clientWidth, h = v.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize);
 const ZF = 0.62; let LBL = []; const _v = new THREE.Vector3();
 function setCam() { if (!cur) return; const c = cur.cam, f = cur.zf ?? ZF; camera.position.set(c[3] + (c[0] - c[3]) * f, c[4] + (c[1] - c[4]) * f, c[5] + (c[2] - c[5]) * f); controls.target.set(c[3], c[4], c[5]); controls.update(); }
+function setupLights(isNight) {
+  scene.background = new THREE.Color(isNight ? 0x0d1730 : (cur.bg ?? 0xa9d6f5));
+  scene.fog = (isNight || cur.noFog) ? null : new THREE.Fog(0xcfe8fb, 80, 210);
+  scene.add(new THREE.HemisphereLight(isNight ? 0x9bb8ff : 0xdff0ff, isNight ? 0x2d3748 : 0x6b7a5a, cur.amb ?? (isNight ? 0.95 : 1.0)));
+  const d = new THREE.DirectionalLight(isNight ? 0xcbdcff : 0xfff3dd, isNight ? 1.15 : 2.2); d.position.set(-30, 50, 30); d.castShadow = !isSoftwareGl; d.shadow.mapSize.set(DB.set.hq ? 2048 : 1024, DB.set.hq ? 2048 : 1024);
+  const sc = d.shadow.camera; sc.left = -50; sc.right = 50; sc.top = 40; sc.bottom = -40; sc.near = 5; sc.far = 160; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04; scene.add(d);
+}
 function loadScene(i) {
-  if ((sceneIdx === i && scene) || signsPending(QS[i])) return; sceneIdx = i; const q = QS[i];
+  if ((sceneIdx === i && !theoryKey && scene) || signsPending(QS[i])) return; sceneIdx = i; theoryKey = null; const q = QS[i];
   if (scene) disposeScene(scene);
   scene = new THREE.Scene(); const g = new THREE.Group(); scene.add(g);
   scene.background = new THREE.Color(0xa9d6f5);
@@ -120,51 +139,124 @@ function loadScene(i) {
     console.error(err);
     cur = { cam: [0, 8, 20, 0, 1, 0], dur: 8, update() {} };
   }
-  const isNight = !!cur.night;
-  scene.background = new THREE.Color(isNight ? 0x0d1730 : (cur.bg ?? 0xa9d6f5));
-  scene.fog = (isNight || cur.noFog) ? null : new THREE.Fog(0xcfe8fb, 80, 210);
-  scene.add(new THREE.HemisphereLight(isNight ? 0x9bb8ff : 0xdff0ff, isNight ? 0x2d3748 : 0x6b7a5a, cur.amb ?? (isNight ? 0.95 : 1.0)));
-  const d = new THREE.DirectionalLight(isNight ? 0xcbdcff : 0xfff3dd, isNight ? 1.15 : 2.2); d.position.set(-30, 50, 30); d.castShadow = true; d.shadow.mapSize.set(DB.set.hq ? 2048 : 1024, DB.set.hq ? 2048 : 1024);
-  const sc = d.shadow.camera; sc.left = -50; sc.right = 50; sc.top = 40; sc.bottom = -40; sc.near = 5; sc.far = 160; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04; scene.add(d);
+  setupLights(!!cur.night);
   setCam(); LBL = []; scene.traverse(o => { if (o.isSprite) LBL.push(o); });
   T = 0; playing = true; setPP(); resize();
 }
+function loadTheoryScene(topic, modeId, subId = '') {
+  const key = topic.id + ':' + modeId + ':' + (subId || '');
+  if (theoryKey === key && scene) return;
+  sceneIdx = -1; theoryKey = key;
+  if (scene) disposeScene(scene);
+  scene = new THREE.Scene(); const g = new THREE.Group(); scene.add(g);
+  scene.background = new THREE.Color(0xa9d6f5);
+  try {
+    cur = topic.build(g, modeId, subId);
+  } catch (err) {
+    console.error(err);
+    cur = { cam: [0, 12, 24, 0, 1, 0], dur: 8, update() {} };
+  }
+  setupLights(!!cur.night);
+  setCam(); LBL = []; scene.traverse(o => { if (o.isSprite) LBL.push(o); });
+  window.__REV = true;
+  T = 0; theoryDone = false; playing = true; setPP(); syncTheoryNextBtn(); resize();
+}
+let theoryDone = false;
+function nextTheoryTarget() {
+  if (R.v !== 'theory1') return null;
+  const { idx, topic, modeObj, modeId, subId } = curTheory();
+  if (modeObj && modeObj.subModes && modeObj.subModes.length) {
+    const si = modeObj.subModes.findIndex(x => x.id === subId);
+    if (si >= 0 && si < modeObj.subModes.length - 1) {
+      return { type: 'sub', subId: modeObj.subModes[si + 1].id, label: 'Phần tiếp' };
+    }
+  }
+  const mi = topic.modes.findIndex(m => m.id === modeId);
+  if (mi >= 0 && mi < topic.modes.length - 1) {
+    return { type: 'mode', modeId: topic.modes[mi + 1].id, label: 'Phần tiếp' };
+  }
+  if (idx < THEORY_TOPICS.length - 1) {
+    return { type: 'topic', topicId: THEORY_TOPICS[idx + 1].id, label: 'Bài tiếp' };
+  }
+  return null;
+}
+function syncTheoryNextBtn() {
+  const btn = stage.querySelector('#thNextStep');
+  if (!btn) return;
+  const nxt = (R.v === 'theory1' && stageOn) ? nextTheoryTarget() : null;
+  if (!nxt) {
+    btn.style.display = 'none';
+    btn.classList.remove('ready');
+    return;
+  }
+  btn.innerHTML = `${nxt.label}${ic('r')}`;
+  btn.title = nxt.type === 'topic' ? 'Chuyển sang bài lý thuyết tiếp theo' : 'Chuyển sang phần tiếp theo trong bài';
+  btn.style.display = 'inline-flex';
+  btn.classList.toggle('ready', theoryDone);
+}
+function renderTheorySeg(topic) {
+  stage.querySelector('#stSeg').innerHTML = `<button class="on" style="pointer-events:none">${ic('cube')}Bài ${topic.no} · 3D</button>`;
+}
+function setStageTheory(topic, modeId, subId = '') {
+  const on = !!DB.set.show3d;
+  stage.classList.remove('im');
+  stage.classList.toggle('off', !on);
+  renderTheorySeg(topic);
+  const hc = stage.querySelector('#hintc'); hc.style.display = on ? '' : 'none';
+  const tv = $('.thv'); if (tv) tv.classList.toggle('nostage', !on);
+  const wait = on && signsPendingTheory();
+  if (wait) fetchData('signs');
+  const fail = wait && netSt.signs === 2;
+  stage.classList.toggle('wait', wait); stage.classList.toggle('fail', fail); clearTimeout(waitT);
+  if (wait && !fail) waitT = setTimeout(() => { if (R.v === 'theory1') { const c = curTheory(); setStageTheory(c.topic, c.modeId, c.subId); } }, 250);
+  else if (on && !wait) loadTheoryScene(topic, modeId, subId);
+  stageOn = on && !wait;
+  syncTheoryNextBtn();
+}
 window.__T = v => { T = v; playing = false; setPP(); };
-window.__replay = () => { T = 0; playing = true; setPP(); };
+window.__replay = () => { T = 0; theoryDone = false; playing = true; setPP(); syncTheoryNextBtn(); };
 const setPP = () => { const b = $('#pp'); if (b) b.innerHTML = ic(playing ? 'pause' : 'play'); };
 window.__REV = false; window.__LBL = () => LBL.map(s => s.userData.txt);
-const spoil = s => QS[sceneIdx].cat === 5 || /Đáp án|đáp án|✔|✘|⚠|ĐƯỢC|KHÔNG|phải DỪNG|Biển \d+\s*:|\?\s*$/.test(s.userData.txt || '');
+const spoil = s => sceneIdx >= 0 && QS[sceneIdx] && (QS[sceneIdx].cat === 5 || /Đáp án|đáp án|✔|✘|⚠|ĐƯỢC|KHÔNG|phải DỪNG|Biển \d+\s*:|\?\s*$/.test(s.userData.txt || ''));
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (cur && scene && stageOn) {
-    if (playing) { T += dt; if (T > cur.dur) T = 0; }
+    if (playing) {
+      T += dt;
+      if (R.v === 'theory1' && !theoryDone && T >= Math.max(2, cur.dur - 0.6)) {
+        theoryDone = true;
+        const nb = stage.querySelector('#thNextStep');
+        if (nb) nb.classList.add('ready');
+      }
+      if (T > cur.dur) T = 0;
+    }
     try { cur.update(T); } catch (err) { console.error(err); }
     controls.update(); camera.updateMatrixWorld();
     const P11 = camera.projectionMatrix.elements[5], P00 = camera.projectionMatrix.elements[0];
-    const placed = []; let hudTop = 0.76, hudBot = -0.74;
+    const placed = []; let hudTop = 0.80, hudBot = -0.82;
     LBL.forEach((s, idx) => {
       if (!window.__REV && spoil(s)) s.visible = false;
       if (!s.visible) return;
       _v.copy(s.userData.p0).project(camera);
-      const hx = Math.min(0.46, 0.5 * s.scale.x * P00 + 0.015), hy = 0.5 * s.scale.y * P11 + 0.014;
+      const hx = Math.min(0.46, 0.5 * s.scale.x * P00 + 0.012), hy = 0.5 * s.scale.y * P11 + 0.012;
       if (_v.z > 1) _v.z = 0.5;
       if (s.userData.hud) {
         _v.x = 0;
-        if (s.userData.p0.y < 0 || idx % 2 === 1 && hudTop < 0.52) {
-          _v.y = Math.max(-0.82 + hy, hudBot + hy); hudBot = _v.y + hy + 0.015;
+        if (s.userData.p0.y < 0) {
+          _v.y = Math.max(-0.88 + hy, hudBot + hy); hudBot = _v.y + hy + 0.014;
         } else {
-          _v.y = Math.min(0.78 - hy, hudTop - hy); hudTop = _v.y - hy - 0.015;
+          _v.y = Math.min(0.84 - hy, hudTop - hy); hudTop = _v.y - hy - 0.014;
         }
         _v.z = 0.2;
       } else {
-        _v.x = Math.max(-0.96 + hx, Math.min(0.96 - hx, _v.x));
-        _v.y = Math.max(-0.78 + hy, Math.min(0.76 - hy, _v.y));
+        _v.x = Math.max(-0.95 + hx, Math.min(0.95 - hx, _v.x));
+        _v.y = Math.max(-0.76 + hy, Math.min(0.74 - hy, _v.y));
         for (let it = 0; it < 8; it++) {
           const hit = placed.find(r => Math.abs(r.x - _v.x) < r.hx + hx && Math.abs(r.y - _v.y) < r.hy + hy);
           if (!hit) break;
           _v.y = hit.y + hit.hy + hy;
-          if (_v.y > 0.76 - hy) { _v.y = Math.max(-0.78 + hy, hit.y - hit.hy - hy); _v.x = Math.max(-0.96 + hx, Math.min(0.96 - hx, _v.x + (idx % 2 ? 0.18 : -0.18))); }
+          if (_v.y > 0.74 - hy) { _v.y = Math.max(-0.76 + hy, hit.y - hit.hy - hy); _v.x = Math.max(-0.95 + hx, Math.min(0.95 - hx, _v.x + (idx % 2 ? 0.16 : -0.16))); }
         }
       }
       placed.push({ x: _v.x, y: _v.y, hx, hy }); _v.unproject(camera); s.position.copy(_v);
@@ -180,12 +272,13 @@ const stage = document.createElement('div'); stage.id = 'stage'; stage.className
 stage.innerHTML = `<div id="stView"><img id="qimg" alt="Ảnh câu hỏi">
   <div class="stT"><div class="sg" id="stSeg"></div><span class="sp"></span>
   <button class="sb" id="pp" aria-label="Tạm dừng/Chạy">${ic('pause')}</button><button class="sb" id="rp" aria-label="Phát lại">${ic('replay')}</button><button class="sb" id="rc" aria-label="Góc nhìn gốc">${ic('aim')}</button><button class="sb" id="fs" aria-label="Phóng to khung">${ic('full')}</button></div>
-  <div class="ldg"><i></i><span class="l1">Đang tải dữ liệu câu hỏi…</span><span class="l2">Không tải được. Hãy kiểm tra mạng.</span><button class="btn sm l2" data-act="rtry">Thử lại</button></div><div id="stBar"><i id="bar"></i></div><div class="hintc" id="hintc">Vuốt để xoay · chụm 2 ngón để phóng to</div></div>`;
+  <div class="ldg"><i></i><span class="l1">Đang tải dữ liệu câu hỏi…</span><span class="l2">Không tải được. Hãy kiểm tra mạng.</span><button class="btn sm l2" data-act="rtry">Thử lại</button></div><div id="stBar"><i id="bar"></i></div><button class="thnext-btn" id="thNextStep" data-act="thnextstep" aria-label="Phần tiếp theo"></button><div class="hintc" id="hintc">Vuốt để xoay · chụm 2 ngón để phóng to</div></div>`;
 stage.querySelector('#stView').prepend(canvas);
 /* ảnh đề và ảnh biển báo nằm cuối file, có thể còn đang tải khi app đã mở */
 const loading = () => document.readyState === 'loading', IMGN = new Set(window.__IMGN);
 const WEB = window.__WEB || null; /* bản web: ảnh nằm ngoài HTML, chỉ tải khi cần; bản offline: null */
-const signsPending = q => q.cat === 5 && !window.__SIGN.length && (!!WEB || loading());
+const signsPending = q => (q.cat === 5 || q.cat === 6) && !window.__SIGN.length && (!!WEB || loading());
+const signsPendingTheory = () => !window.__SIGN.length && (!!WEB || loading());
 const hasImg = q => IMGN.has(q.n) && (!!WEB || !!window.__IMG[q.n] || loading());
 let waitT = 0;
 const netSt = {}; /* khóa = số câu hoặc 'signs'; 1 đang tải, 2 lỗi */
@@ -201,10 +294,14 @@ function fetchData(k) {
     im.src = WEB.img + k + '.jpg';
   }
 }
-const retryData = () => { for (const k in netSt) if (netSt[k] === 2) netSt[k] = 0; if (R.v === 'q' && stage.classList.contains('wait')) setStage(S.stm); };
+const retryData = () => {
+  for (const k in netSt) if (netSt[k] === 2) netSt[k] = 0;
+  if (R.v === 'q' && stage.classList.contains('wait')) setStage(S.stm);
+  else if (R.v === 'theory1' && stage.classList.contains('wait')) { const c = curTheory(); setStageTheory(c.topic, c.modeId, c.subId); }
+};
 if (WEB) {
   addEventListener('online', retryData);
-  addEventListener('load', () => setTimeout(() => { if (DB.set.show3d) fetchData('signs'); }, 1500));
+  if (DB.set.show3d) fetchData('signs');
 }
 let stMode = '3d';
 const allow3d = () => !(S.mode === 'exam') && !!DB.set.show3d;
@@ -221,6 +318,7 @@ function setStage(mode) {
   if (wait && !fail) waitT = setTimeout(() => { if (R.v === 'q') setStage(S.stm); }, 250);
   else if (!wait && m === '3d') { loadScene(S.idx); }
   stageOn = m === '3d' && !wait;
+  const nb = stage.querySelector('#thNextStep'); if (nb) { nb.style.display = 'none'; nb.classList.remove('ready'); }
   const seg = stage.querySelector('#stSeg');
   seg.innerHTML = allow3d() && hasImg(q) ? `<button data-act="stm" data-m="img" class="${m === 'img' ? 'on' : ''}">${ic('img')}Ảnh đề</button><button data-act="stm" data-m="3d" class="${m === '3d' ? 'on' : ''}">${ic('cube')}3D</button>` : m === 'img' ? `<button class="on" style="pointer-events:none">${ic('img')}Ảnh đề</button>` : `<button class="on" style="pointer-events:none">${ic('cube')}Mô hình 3D</button>`;
   const hc = stage.querySelector('#hintc'); hc.style.display = m === '3d' ? '' : 'none'; hc.style.animation = 'none'; void hc.offsetWidth; hc.style.animation = '';
@@ -234,10 +332,10 @@ const pc = (a, b) => b ? a / b : 0;
 const LISTS = {
   all: { t: 'Tất cả câu hỏi', f: () => idxs(() => true) },
   crit: { t: 'Câu điểm liệt', f: () => idxs(q => isCrit(q)) },
+  freq: { t: 'Câu hay sai', f: () => idxs(q => FREQ_WRONG.has(q.n)) },
   wrong: { t: 'Câu làm sai', f: () => idxs(q => DB.ans[q.n] && !DB.ans[q.n].ok) },
   saved: { t: 'Câu đã lưu', f: () => idxs(q => DB.saved[q.n]) },
-  hard: { t: 'Câu hay sai', f: () => idxs(q => (DB.wrong[q.n] || 0) >= 2).sort((a, b) => (DB.wrong[QS[b].n] || 0) - (DB.wrong[QS[a].n] || 0)) },
-  new: { t: 'Câu chưa làm', f: () => idxs(q => !DB.ans[q.n]) }
+  hard: { t: 'Câu sai nhiều', f: () => idxs(q => (DB.wrong[q.n] || 0) >= 2).sort((a, b) => (DB.wrong[QS[b].n] || 0) - (DB.wrong[QS[a].n] || 0)) }
 };
 for (const c in CAT) LISTS['cat' + c] = { t: CAT[c].n, f: () => idxs(q => q.cat === +c) };
 const stOf = i => { const a = DB.ans[QS[i].n]; return a ? (a.ok ? 'ok' : 'bad') : ''; };
@@ -320,11 +418,11 @@ const fx = initFx({ motion: motionOn, swipe: () => {
   const i = TABS.findIndex(t => t[0] === R.v); if (i < 0) return null;
   return { el: $('#screen'), prev: i > 0 ? () => nav(TABS[i - 1][0]) : null, next: i < TABS.length - 1 ? () => nav(TABS[i + 1][0]) : null };
 } });
-const ORDER = ['home', 'learn', 'cat', 'exams', 'notebook', 'me', 'cls', 'result', 'q'];
+const ORDER = ['home', 'theory', 'theory1', 'learn', 'cat', 'exams', 'notebook', 'me', 'cls', 'result', 'q'];
 let lastKey = null, lastV = null, lastQ = null;
 
 /* ================= điều hướng ================= */
-const TABS = [['home', 'home', 'Trang chủ'], ['learn', 'book', 'Ôn tập'], ['exams', 'exam', 'Thi thử'], ['notebook', 'mark', 'Sổ tay'], ['me', 'user', 'Cá nhân']];
+const TABS = [['home', 'home', 'Trang chủ'], ['theory', 'cube', 'Lý thuyết'], ['learn', 'book', 'Ôn tập'], ['exams', 'exam', 'Thi thử'], ['notebook', 'mark', 'Sổ tay'], ['me', 'user', 'Cá nhân']];
 const inExam = () => S.mode === 'exam' && S.exam && !S.exam.done && R.v === 'q';
 function guard(fn) {
   if (!inExam()) return fn();
@@ -345,25 +443,28 @@ window.addEventListener('popstate', e => {
 const rail = () => `<div class="brand"><div class="lg">${ic('wheel')}</div><div><b>Lái xe B · 3D</b><span>Hạng ${clsCode()} · ${bankName()} câu</span></div><button class="ib hide" data-act="rail" title="Ẩn thanh bên" aria-label="Ẩn thanh bên">${ic('l')}</button></div>` +
   TABS.map(t => `<button class="nv ${tabOn() === t[0] ? 'on' : ''}" data-act="tab" data-v="${t[0]}">${ic(t[1])}${t[2]}</button>`).join('') +
   `<div class="rp"><div class="row"><b style="font-size:.9rem">Tiến độ</b><span class="sp"></span><span class="small muted">${stats().ok}/${bankN()}</span></div><div class="bar" style="margin-top:8px"><i style="width:${pc(stats().ok, bankN()) * 100}%"></i></div><button class="btn sm" style="width:100%;margin-top:12px" data-act="theme">${ic('moon')}Đổi giao diện</button></div>`;
-const tabOn = () => R.v === 'q' ? (S.mode === 'exam' ? 'exams' : 'learn') : (R.v === 'cat' ? 'learn' : R.v === 'result' ? 'exams' : R.v);
+const tabOn = () => R.v === 'q' ? (S.mode === 'exam' ? 'exams' : 'learn') : (R.v === 'cat' ? 'learn' : R.v === 'theory1' ? 'theory' : R.v === 'result' ? 'exams' : R.v);
 function chrome() {
   $('#rail').innerHTML = rail();
   /* thanh dưới chỉ dựng một lần rồi đổi trạng thái: không nháy, không giật khi chuyển mục */
   const tabs = $('#tabs');
   if (!tabs.firstElementChild) tabs.innerHTML = TABS.map(t => `<button data-act="tab" data-v="${t[0]}">${ic(t[1])}<span>${t[2]}</span></button>`).join('');
   const on = tabOn(); for (const b of tabs.children) b.classList.toggle('on', b.dataset.v === on);
-  document.body.classList.toggle('inq', R.v === 'q');
+  document.body.classList.toggle('inq', R.v === 'q' || R.v === 'theory1');
   document.body.classList.toggle('norail', !DB.set.rail);
   const rb = $('#railbtn'); if (!rb.firstElementChild) rb.innerHTML = ic('r');
 }
 function render() {
   const host = $('#screen'); stageOn = false;
   if (!DB.set.cls && R.v !== 'q') R = { v: 'cls', p: { first: 1 } };
-  const V = { home, learn, cat, exams, notebook, me, result, cls: clsv, q: qscreen }[R.v] || home;
+  const V = { home, theory, theory1, learn, cat, exams, notebook, me, result, cls: clsv, q: qscreen }[R.v] || home;
   const key = R.v + JSON.stringify(R.p || {}), changed = key !== lastKey, dir = !lastV || lastV === R.v ? 0 : Math.sign(ORDER.indexOf(R.v) - ORDER.indexOf(lastV));
   lastKey = key; lastV = R.v; if (R.v !== 'q' || changed) lastQ = null;
-  host.innerHTML = V(); chrome(); if (R.v === 'q') { $('#stageHost').appendChild(stage); renderQ(); } else if (changed) { window.scrollTo(0, 0); }
-  if (changed && R.v !== 'q') fx.enter(host, dir);
+  host.innerHTML = V(); chrome();
+  if (R.v === 'q') { $('#stageHost').appendChild(stage); renderQ(); }
+  else if (R.v === 'theory1') { $('#theoryStageHost').appendChild(stage); mountTheory(); }
+  else if (changed) { window.scrollTo(0, 0); }
+  if (changed && R.v !== 'q' && R.v !== 'theory1') fx.enter(host, dir);
   if (R.v === 'learn') bindSearch();
 }
 
@@ -381,31 +482,243 @@ function clsv() {
 
 /* ================= các màn hình ================= */
 function head(t, sub, right = '') { return `<div class="ph"><div class="sp"><h1>${t}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${right}</div>`; }
-const QK_DEFS = [['all', 'book', 'Tất cả câu hỏi', ['#6a7bff', '#7aa2ff']], ['crit', 'warn', 'Câu điểm liệt', ['#ff6b81', '#ff9a6b']], ['new', 'zap', 'Câu chưa làm', ['#22c58b', '#2dd4bf']], ['wrong', 'x', 'Câu làm sai', ['#ff7ac6', '#ff9a8b']], ['saved', 'mark', 'Câu đã lưu', ['#ffb347', '#ffd166']]];
+const QK_DEFS = [['all', 'book', 'Tất cả câu hỏi', ['#6a7bff', '#7aa2ff']], ['crit', 'warn', 'Câu điểm liệt', ['#ff6b81', '#ff9a6b']], ['freq', 'fire', 'Câu hay sai', ['#ff7b54', '#ffb347']], ['wrong', 'x', 'Câu làm sai', ['#ff7ac6', '#ff9a8b']], ['saved', 'mark', 'Câu đã lưu', ['#ffb347', '#ffd166']]];
 const renderQuickGrid = (sauTatCa = '') => QK_DEFS.map(k => `<button class="g qk fade" data-act="list" data-k="${k[0]}"><div class="ti" style="background:${grad(k[3])}">${ic(k[1])}</div><div class="sp"><b>${k[2]}</b><small>${LISTS[k[0]].f().length} câu</small></div></button>` + (k[0] === 'all' ? sauTatCa : '')).join('');
 // ô Thi thử nằm ngay sau "Tất cả câu hỏi" ở Trang chủ
 const examTile = (rl, best) => `<button class="g qk fade" data-act="tab" data-v="exams"><div class="ti" style="background:${grad(['#a066ff', '#6a7bff'])}">${ic('exam')}</div><div class="sp"><b>Thi thử</b><small>${best != null ? 'Cao nhất ' + best + '/' + rl.count : rl.count + ' câu · ' + rl.min + ' phút'}</small></div></button>`;
 const isDesktopSplit = () => window.innerWidth >= 960 && (window.innerWidth / Math.max(1, window.innerHeight)) >= 0.8;
 
+const theoryStat = () => {
+  let done = 0;
+  THEORY_TOPICS.forEach(t => {
+    const rec = DB.theory[t.id];
+    if (rec && rec.quiz) {
+      const ok = t.quiz.filter(qn => rec.quiz[qn] && rec.quiz[qn].ok).length;
+      if (ok === t.quiz.length) done++;
+    }
+  });
+  return { done, total: THEORY_TOPICS.length };
+};
+
 function home() {
   const s = stats(), BN = bankN(), pct = pc(s.ok, BN); const lastL = LISTS.all.f(); const lastI = lastL.includes(DB.last) ? DB.last : lastL[0]; const rl = rule();
   const hour = new Date().getHours(); const hi = hour < 11 ? 'Chào buổi sáng' : hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
-  const crit = LISTS.crit.f(), critOk = crit.filter(i => stOf(i) === 'ok').length, wr = LISTS.wrong.f().length, sv = LISTS.saved.f().length;
   const best = DB.hist.length ? Math.max(...DB.hist.map(h => h.score)) : null;
   const days = []; for (let k = 6; k >= 0; k--) { const d = new Date(Date.now() - k * 864e5); const key = d.toISOString().slice(0, 10); days.push({ key, n: DB.days[key] || 0, l: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()] }); }
   const mx = Math.max(5, ...days.map(d => d.n)); let streak = 0; for (let k = days.length - 1; k >= 0; k--) { if (days[k].n > 0) streak++; else if (k !== days.length - 1) break; }
   const week = days.reduce((a, d) => a + d.n, 0);
   const tips = [...new Set(QS.filter(inBank).map(q => q.tip))]; const tip = tips[Math.floor(Date.now() / 864e5) % tips.length];
+  const ts = theoryStat();
   return `<div class="bento fade">
   <div class="g hero"><div class="sp"><div class="row wrap" style="gap:8px"><span class="pill">${ic('fire')}${streak ? streak + ' ngày liên tiếp' : 'Bắt đầu hôm nay'}</span><button class="pill cls" data-act="clsedit">${ic('wheel')}Hạng ${clsCode()} · ${REG[DB.set.reg]} ${ic('r')}</button></div><h1 style="margin-top:12px">${hi}!</h1>
     <p>${s.tot ? `Bạn đã làm ${s.tot} câu, đúng ${s.acc}%. Tiếp tục để lên ${Math.min(100, Math.round(pct * 100) + 5)}%.` : 'Mỗi câu hỏi đều có mô hình 3D mô phỏng tình huống. Chọn đáp án để xem giải thích.'}</p>
     <button class="btn pri" data-act="cont">${ic('play')}${s.tot ? 'Tiếp tục câu ' + QS[lastI].n : 'Bắt đầu học'}</button></div>${ring(pct, 104, 11, Math.round(pct * 100) + '%')}</div>
   <div class="s6 wide" style="margin-top:4px"><div class="sec pin" style="margin-top:10px"><h2>${ic('zap')}Ôn nhanh</h2></div><div class="qkg six">${renderQuickGrid(examTile(rl, best))}</div></div>
+  <button class="g thbanner s6 wide" data-act="tab" data-v="theory">
+    <div class="ti" style="background:${grad(['#6a7bff', '#22c58b'])}">${ic('cube')}</div>
+    <div class="sp"><h3>Lý thuyết 3D tương tác · 11 chuyên đề cốt lõi</h3><p>Hạng bằng, 3 loại xe, 5 nhóm biển, Cấm lớn/nhỏ, Sa hình 5 bước, Tốc độ, Vạch kẻ, Cấm 3 bánh, Vòng xoay… kèm câu ôn nhanh cuối bài.</p></div>
+    <div class="thbmeta"><b>${ts.done}/${ts.total}</b><span>hoàn thành</span></div>${ic('r')}
+  </button>
   <div class="s6 wide" style="margin-top:2px"><div class="sec" style="margin-top:10px"><h2>Ôn theo nhóm</h2><button data-act="tab" data-v="learn">Xem tất cả</button></div>
   <div class="hs">${Object.keys(CAT).map(c => { const x = catStat(+c); return `<button class="g cc" data-act="list" data-k="cat${c}"><div class="top"><div class="ti" style="width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;background:${grad(CAT[c].c)}">${ic(CAT[c].ic)}</div>${ring(pc(x.ok, x.n), 46, 5, '')}</div><h3>${CAT[c].n}</h3><div class="n">${x.ok}/${x.n} câu đúng</div></button>`; }).join('')}</div></div>
   <div class="g tile s3"><div class="row"><h3>Tuần này</h3><span class="sp"></span><span class="small muted">${week} câu</span></div><div class="bars">${days.map(d => `<div><i style="height:${Math.max(7, d.n / mx * 100)}%;opacity:${d.n ? 1 : .35}"></i><span>${d.l}</span></div>`).join('')}</div></div>
   <div class="g tile s3"><div class="row" style="color:var(--warn)">${ic('bulb')}<h3 style="color:var(--tx)">Mẹo hôm nay</h3></div><p style="font-size:.95rem;color:var(--tx);line-height:1.5">${esc(tip)}</p><button class="btn sm" style="align-self:flex-start;margin-top:4px" data-act="tab" data-v="notebook" data-t="tips">Xem thêm mẹo</button></div>
   </div>${sync.card()}`;
+}
+
+/* ================= Lý thuyết 3D (11 chuyên đề) ================= */
+function topicProgress(t) {
+  const rec = DB.theory[t.id] || {};
+  const qz = rec.quiz || {};
+  const ok = t.quiz.filter(qn => qz[qn] && qz[qn].ok).length;
+  const done = t.quiz.filter(qn => qz[qn]).length;
+  return { ok, done, total: t.quiz.length, seen: !!rec.seen, full: ok === t.quiz.length };
+}
+function theory() {
+  const ts = theoryStat();
+  const nextTopic = THEORY_TOPICS.find(t => !topicProgress(t).full) || THEORY_TOPICS[0];
+  return `${head('Lý thuyết 3D', '11 chuyên đề cốt lõi minh họa bằng mô hình 3D tương tác')}
+  <div class="g thhero">
+    <div class="sp">
+      <div class="small muted">Tiến độ hoàn thành ôn nhanh · ${ts.done}/${ts.total} chuyên đề</div>
+      <div class="bar" style="margin:10px 0 12px"><i style="width:${pc(ts.done, ts.total) * 100}%"></i></div>
+      <button class="btn pri sm" data-act="thopen" data-id="${nextTopic.id}">${ic('play')}${ts.done ? 'Học tiếp bài ' + nextTopic.no : 'Bắt đầu từ bài 01'}</button>
+    </div>
+    ${ring(pc(ts.done, ts.total), 76, 8, Math.round(pc(ts.done, ts.total) * 100) + '%')}
+  </div>
+  <div class="thgrid">${THEORY_TOPICS.map(t => {
+    const p = topicProgress(t);
+    return `<button class="g thcard fade" data-act="thopen" data-id="${t.id}">
+      <div class="thno" style="background:${grad(t.accent)}">${t.no}</div>
+      <div class="sp">
+        <h3>${esc(t.title)}</h3>
+        <p>${esc(t.short)}</p>
+        <div class="thmeta">${t.modes.length} tình huống 3D · Ôn nhanh ${p.ok}/${p.total} câu đúng${p.full ? ' · Đã thuộc' : ''}</div>
+      </div>
+      ${p.full ? `<span class="thck">${ic('ck')}</span>` : ic('r')}
+    </button>`;
+  }).join('')}</div>`;
+}
+function curTheory() {
+  const id = (R.p && R.p.id) || THEORY_TOPICS[0].id;
+  const idx = Math.max(0, THEORY_TOPICS.findIndex(t => t.id === id));
+  const topic = THEORY_TOPICS[idx];
+  const modeObj = (R.p && R.p.m && topic.modes.find(m => m.id === R.p.m)) || topic.modes[0];
+  const modeId = modeObj.id;
+  const subs = modeObj.subModes || null;
+  const subId = subs ? ((R.p && R.p.s && subs.some(s => s.id === R.p.s)) ? R.p.s : subs[0].id) : '';
+  return { topic, idx, modeId, modeObj, subId };
+}
+function renderTheorySub(modeObj, subId) {
+  if (!modeObj || !modeObj.subModes || !modeObj.subModes.length) return '';
+  return `<div class="thsub-bar g">
+    <button class="tharr" type="button" data-scroll-dir="-1" data-scroll-for="thSub" aria-label="Cuộn trái">${ic('l')}</button>
+    <div class="thsub" id="thSub">${modeObj.subModes.map(s => `<button class="${s.id === subId ? 'on' : ''}" data-act="thsub" data-s="${s.id}">${esc(s.label)}</button>`).join('')}</div>
+    <button class="tharr" type="button" data-scroll-dir="1" data-scroll-for="thSub" aria-label="Cuộn phải">${ic('r')}</button>
+  </div>`;
+}
+function renderTheoryQuiz(topic) {
+  const rec = DB.theory[topic.id] || {};
+  const qz = rec.quiz || {};
+  const okCount = topic.quiz.filter(qn => qz[qn] && qz[qn].ok).length;
+  const ansCount = topic.quiz.filter(qn => qz[qn]).length;
+  return `<div class="thquiz">
+    <div class="row" style="margin-bottom:10px">
+      <h3 class="sp">${ic('exam')}Ôn nhanh cuối bài</h3>
+      <span class="small muted">${okCount}/${topic.quiz.length} câu đúng</span>
+    </div>
+    ${topic.quiz.map((qn, qi) => {
+      const idx = byN.get(qn);
+      const q = QS[idx];
+      if (!q) return '';
+      const pickRec = qz[qn];
+      const imgHtml = IMGN.has(q.n) ? `<img class="thqimg" src="img/${q.n}.jpg" alt="Hình minh họa câu ${q.n}" data-act="thzoom" data-src="img/${q.n}.jpg">` : '';
+      return `<div class="thqitem">
+        <div class="thqhead"><b>Câu ${qi + 1} · Bộ 600 (Câu ${q.n})</b>${isCrit(q) ? '<span class="pill crit">Điểm liệt</span>' : ''}</div>
+        <div class="thqq">${esc(q.q)}</div>
+        ${imgHtml}
+        <div class="opts">${q.opts.map((o, i) => {
+          let c = 'opt sm';
+          if (pickRec) {
+            if (q.ans.includes(i)) c += ' good';
+            else if (pickRec.p === i) c += ' bad';
+            c += ' lock';
+          }
+          return `<button class="${c}" data-act="thpick" data-qn="${q.n}" data-i="${i}"><b>${i + 1}</b><span>${esc(o)}</span><em>${ic(q.ans.includes(i) ? 'ck' : 'x')}</em></button>`;
+        }).join('')}</div>
+        ${pickRec ? `<div class="fb ${pickRec.ok ? 'ok' : 'no'}">${ic(pickRec.ok ? 'ck' : 'x')}<span>${pickRec.ok ? 'Chính xác!' : 'Chưa đúng — đáp án đúng là phương án ' + (q.ans[0] + 1)}</span></div><div class="thqwhy">${q.why}</div>` : ''}
+      </div>`;
+    }).join('')}
+    <div class="row wrap" style="margin-top:12px">
+      ${ansCount ? `<button class="btn sm" data-act="thredo">${ic('replay')}Làm lại ôn nhanh</button>` : ''}
+      <button class="btn sm sp" data-act="list" data-k="${topic.catLink}">${ic('book')}Luyện thêm nhóm câu liên quan</button>
+    </div>
+  </div>`;
+}
+function theory1() {
+  const { topic, idx, modeId, modeObj, subId } = curTheory();
+  const diagHtml = topic.diagram ? `<figure class="thdiag"><img src="${esc(topic.diagram.src)}" alt="${esc(topic.diagram.caption || topic.title)}" data-act="thzoom" data-src="${esc(topic.diagram.src)}">${topic.diagram.caption ? `<figcaption>${esc(topic.diagram.caption)} <small>(chạm để phóng to)</small></figcaption>` : ''}</figure>` : '';
+  const tblHtml = topic.table ? `<div class="thtbl-wrap">${topic.table.caption ? `<div class="thtbl-cap">${esc(topic.table.caption)}</div>` : ''}<div class="thtbl-sc"><table class="thtbl"><thead><tr>${topic.table.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${topic.table.rows.map(row => `<tr>${row.map((cell, ci) => `<td${ci > 0 ? ' class="num"' : ''}>${esc(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>` : '';
+  return `<div class="qv thv">
+    <div class="qtop g">
+      <button class="ib" data-act="thback" aria-label="Quay lại">${ic('l')}</button>
+      <div class="tt"><b>${topic.no} · ${esc(topic.title)}</b><span>Chuyên đề ${idx + 1}/${THEORY_TOPICS.length} · Xoay & chọn tình huống 3D</span></div>
+      <button class="ib t3 ${DB.set.show3d ? 'on' : ''}" data-act="t3dth" aria-label="Bật/tắt 3D">${ic('cube')}<i>${DB.set.show3d ? 'ON' : 'OFF'}</i></button>
+      <button class="ib" data-act="thlist" aria-label="Danh sách 11 bài">${ic('grid')}</button>
+    </div>
+    <div id="thStageCol" class="thstagecol">
+      <div id="theoryStageHost"></div>
+      <div class="thmodes-bar g">
+        <button class="tharr" type="button" data-scroll-dir="-1" data-scroll-for="thModes" aria-label="Cuộn trái">${ic('l')}</button>
+        <div class="thmodes" id="thModes">${topic.modes.map(m => `<button class="${m.id === modeId ? 'on' : ''}" data-act="thmode" data-m="${m.id}">${esc(m.label)}</button>`).join('')}</div>
+        <button class="tharr" type="button" data-scroll-dir="1" data-scroll-for="thModes" aria-label="Cuộn phải">${ic('r')}</button>
+      </div>
+      <div id="thSubWrap">${renderTheorySub(modeObj, subId)}</div>
+    </div>
+    <div class="qcol" id="qcol">
+      <div class="qbox g">
+        <div class="thsec-h">${ic('book')}Quy tắc trọng tâm</div>
+        ${diagHtml}
+        ${tblHtml}
+        <div class="thrules">${topic.summary.map(r => `<div class="thrule"><b>${esc(r.k)}</b><span>${esc(r.v)}</span></div>`).join('')}</div>
+        <div class="ex tp"><h4>${ic('fire')}Mẹo ghi nhớ nhanh</h4><ul class="thtips">${topic.tips.map(tp => `<li>${esc(tp)}</li>`).join('')}</ul></div>
+        <div id="thQuizWrap">${renderTheoryQuiz(topic)}</div>
+      </div>
+    </div>
+    <div class="qbar g">
+      <button class="btn" data-act="thprev" ${idx === 0 ? 'disabled style="opacity:.45"' : ''}>${ic('l')}Bài trước</button>
+      <button class="mid" data-act="thlist"><span>${idx + 1}/${THEORY_TOPICS.length}</span><small>${ic('grid')} 11 chuyên đề</small></button>
+      <button class="btn pri" data-act="thnext" ${idx === THEORY_TOPICS.length - 1 ? 'disabled style="opacity:.45"' : ''}>Bài tiếp${ic('r')}</button>
+    </div>
+  </div>`;
+}
+const hScrollAC = {};
+function bindHScroll(trackId) {
+  if (hScrollAC[trackId]) { hScrollAC[trackId].abort(); delete hScrollAC[trackId]; }
+  const track = document.getElementById(trackId);
+  if (!track) return;
+  const ac = new AbortController();
+  hScrollAC[trackId] = ac;
+  const sig = ac.signal;
+  const bar = track.closest('.thmodes-bar, .thsub-bar');
+  const arrL = bar ? bar.querySelector('[data-scroll-dir="-1"]') : null;
+  const arrR = bar ? bar.querySelector('[data-scroll-dir="1"]') : null;
+  const updateArrows = () => {
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    const hasOverflow = maxScroll > 2;
+    if (bar) bar.classList.toggle('no-ovf', !hasOverflow);
+    if (arrL) arrL.disabled = !hasOverflow || track.scrollLeft <= 2;
+    if (arrR) arrR.disabled = !hasOverflow || track.scrollLeft >= maxScroll - 2;
+  };
+  if (arrL) arrL.onclick = () => track.scrollBy({ left: -Math.max(170, track.clientWidth * 0.65), behavior: 'smooth' });
+  if (arrR) arrR.onclick = () => track.scrollBy({ left: Math.max(170, track.clientWidth * 0.65), behavior: 'smooth' });
+  track.addEventListener('scroll', updateArrows, { passive: true, signal: sig });
+  track.addEventListener('wheel', e => {
+    if (track.scrollWidth <= track.clientWidth + 2) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      track.scrollLeft += e.deltaY;
+    }
+  }, { passive: false, signal: sig });
+  let down = false, startX = 0, startL = 0, dragged = false;
+  track.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    down = true; dragged = false; startX = e.clientX; startL = track.scrollLeft;
+  }, { signal: sig });
+  window.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - startX;
+    if (!dragged && Math.abs(dx) > 5) {
+      dragged = true;
+      track.classList.add('dragging');
+    }
+    if (dragged) track.scrollLeft = startL - dx;
+  }, { passive: true, signal: sig });
+  window.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    track.classList.remove('dragging');
+    if (dragged) setTimeout(() => { dragged = false; }, 0);
+  }, { passive: true, signal: sig });
+  track.addEventListener('click', e => {
+    if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; }
+  }, { capture: true, signal: sig });
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(updateArrows);
+    ro.observe(track);
+    sig.addEventListener('abort', () => ro.disconnect());
+  }
+  requestAnimationFrame(updateArrows);
+}
+function mountTheory() {
+  const { topic, modeId, subId } = curTheory();
+  DB.theory[topic.id] = Object.assign({ seen: 1, quiz: {} }, DB.theory[topic.id], { seen: 1 });
+  save();
+  setStageTheory(topic, modeId, subId);
+  bindHScroll('thModes');
+  bindHScroll('thSub');
+  setPP();
+  resize();
 }
 function learn() {
   const rowc = c => { const x = catStat(+c); return `<button class="g li fade" data-act="list" data-k="cat${c}"><div class="no" style="background:${grad(CAT[c].c)};color:#fff;border:0">${ic(CAT[c].ic)}</div><div class="sp"><b>${CAT[c].n}</b><div class="small muted" style="margin:2px 0 8px">${x.n} câu · đã đúng ${x.ok} · đã làm ${x.tot}</div><div class="bar"><i style="width:${pc(x.ok, x.n) * 100}%"></i></div></div>${ic('r')}</button>`; };
@@ -452,7 +765,7 @@ function exams() {
   ${DB.hist.length ? `<div class="sec"><h2>Lịch sử gần đây</h2></div><div class="lst">${DB.hist.slice(0, 6).map(h => `<div class="g li"><div class="no" style="background:${h.pass ? 'rgba(52,211,153,.3)' : 'rgba(255,107,129,.3)'}">${ic(h.pass ? 'ck' : 'x')}</div><div class="sp"><b>${esc(h.t)}</b><div class="small muted">${h.score}/${h.total} câu đúng · ${fmt(h.sec)} · ${new Date(h.ts).toLocaleDateString('vi-VN')}${h.critFail ? ' · sai điểm liệt' : ''}</div></div></div>`).join('')}</div>` : ''}`;
 }
 function notebook() {
-  const t = R.p.t || 'wrong'; const TT = [['wrong', 'Câu sai'], ['saved', 'Đã lưu'], ['hard', 'Hay sai'], ['tips', 'Mẹo']];
+  const t = R.p.t || 'wrong'; const TT = [['wrong', 'Câu sai'], ['saved', 'Đã lưu'], ['hard', 'Sai nhiều'], ['tips', 'Mẹo']];
   let body = '';
   if (t === 'tips') {
     body = Object.keys(CAT).map(c => { const m = new Map(); QS.forEach(q => { if (q.cat === +c && inBank(q)) { if (!m.has(q.tip)) m.set(q.tip, []); m.get(q.tip).push(q.n); } });
@@ -564,7 +877,78 @@ const A = {
   theme: () => { DB.set.theme = ({ auto: 'dark', dark: 'light', light: 'dark' })[DB.set.theme]; save(); applyTheme(); chrome(); },
   cont: () => { const l = LISTS.all.f(); startStudy(l, Math.max(0, l.indexOf(DB.last)), 'Tất cả câu hỏi'); },
   list: d => nav('cat', { k: d.k, f: 'all' }),
-  back2: () => R.v === 'cls' ? nav('home', {}, true) : nav(R.p.k && /^cat\d/.test(R.p.k) || ['all', 'crit', 'new'].includes(R.p.k) ? 'learn' : 'home'),
+  back2: () => R.v === 'cls' ? nav('home', {}, true) : nav(R.p.k && /^cat\d/.test(R.p.k) || ['all', 'crit', 'freq'].includes(R.p.k) ? 'learn' : 'home'),
+  thopen: d => nav('theory1', { id: d.id }),
+  thback: () => nav('theory', {}, true),
+  thmode: d => {
+    const { topic } = curTheory();
+    const modeObj = topic.modes.find(m => m.id === d.m) || topic.modes[0];
+    const subId = modeObj.subModes && modeObj.subModes.length ? modeObj.subModes[0].id : '';
+    R.p = subId ? { id: topic.id, m: modeObj.id, s: subId } : { id: topic.id, m: modeObj.id };
+    history.replaceState({ v: R.v, p: R.p }, '');
+    const wrap = $('#thModes');
+    if (wrap) for (const b of wrap.children) b.classList.toggle('on', b.dataset.m === modeObj.id);
+    const sw = $('#thSubWrap');
+    if (sw) { sw.innerHTML = renderTheorySub(modeObj, subId); bindHScroll('thSub'); }
+    setStageTheory(topic, modeObj.id, subId);
+    const activeBtn = $('#thModes button.on');
+    if (activeBtn && activeBtn.scrollIntoView) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  },
+  thsub: d => {
+    const { topic, modeId } = curTheory();
+    R.p = { id: topic.id, m: modeId, s: d.s };
+    history.replaceState({ v: R.v, p: R.p }, '');
+    const wrap = $('#thSub');
+    if (wrap) for (const b of wrap.children) b.classList.toggle('on', b.dataset.s === d.s);
+    setStageTheory(topic, modeId, d.s);
+    const activeBtn = $('#thSub button.on');
+    if (activeBtn && activeBtn.scrollIntoView) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  },
+  thnextstep: () => {
+    const nxt = nextTheoryTarget();
+    if (!nxt) return;
+    if (nxt.type === 'sub') A.thsub({ s: nxt.subId });
+    else if (nxt.type === 'mode') A.thmode({ m: nxt.modeId });
+    else if (nxt.type === 'topic') nav('theory1', { id: nxt.topicId }, true);
+  },
+  thprev: () => { const { idx } = curTheory(); if (idx > 0) nav('theory1', { id: THEORY_TOPICS[idx - 1].id }, true); },
+  thnext: () => { const { idx } = curTheory(); if (idx < THEORY_TOPICS.length - 1) nav('theory1', { id: THEORY_TOPICS[idx + 1].id }, true); },
+  thlist: () => {
+    const { topic } = curTheory();
+    $('#dpn').innerHTML = `<div class="row"><h3 style="font-size:1.1rem" class="sp">11 chuyên đề Lý thuyết 3D</h3><button class="ib" data-act="dclose">${ic('x')}</button></div>
+    <div class="lst" style="overflow-y:auto;padding:2px">${THEORY_TOPICS.map(t => {
+      const p = topicProgress(t);
+      return `<button class="g li ${t.id === topic.id ? 'on' : ''}" data-act="thjump" data-id="${t.id}"><div class="no" style="background:${grad(t.accent)};color:#fff;border:0">${t.no}</div><div class="sp"><b>${esc(t.title)}</b><div class="small muted">${p.ok}/${p.total} câu ôn nhanh đúng</div></div>${p.full ? ic('ck') : ic('r')}</button>`;
+    }).join('')}</div>`;
+    $('#drawer').classList.add('on');
+  },
+  thjump: d => { $('#drawer').classList.remove('on'); nav('theory1', { id: d.id }, true); },
+  t3dth: () => {
+    DB.set.show3d = DB.set.show3d ? 0 : 1; save(); theoryKey = null;
+    toast(DB.set.show3d ? 'Đã bật mô hình 3D' : 'Đã tắt mô hình 3D');
+    render();
+  },
+  thpick: d => {
+    const { topic } = curTheory();
+    const qn = +d.qn, choice = +d.i;
+    const q = QS[byN.get(qn)]; if (!q) return;
+    DB.theory[topic.id] = DB.theory[topic.id] || { seen: 1, quiz: {} };
+    DB.theory[topic.id].quiz = DB.theory[topic.id].quiz || {};
+    if (DB.theory[topic.id].quiz[qn]) return;
+    const ok = q.ans.includes(choice);
+    DB.theory[topic.id].quiz[qn] = { p: choice, ok };
+    DB.days[today()] = (DB.days[today()] || 0) + 1;
+    save();
+    navigator.vibrate && navigator.vibrate(ok ? 12 : [20, 40, 20]);
+    const w = $('#thQuizWrap'); if (w) w.innerHTML = renderTheoryQuiz(topic);
+  },
+  thredo: () => {
+    const { topic } = curTheory();
+    if (DB.theory[topic.id]) DB.theory[topic.id].quiz = {};
+    save();
+    const w = $('#thQuizWrap'); if (w) w.innerHTML = renderTheoryQuiz(topic);
+  },
+  thzoom: d => { if (window.__openZoom && d.src) window.__openZoom(d.src); },
   cf: d => { R.p.f = d.f; history.replaceState({ v: R.v, p: R.p }, ''); render(); },
   startcat: () => { const c = catList(); startStudy(c.list, 0, LISTS[c.k].t, 'cat', R.p); },
   opencat: d => { const c = catList(); startStudy(c.list, +d.pos, LISTS[c.k].t, 'cat', R.p); },
@@ -616,7 +1000,7 @@ const A = {
   shq: () => { DB.set.hq = DB.set.hq ? 0 : 1; save(); setPR(); applyTheme(); sceneIdx = -1; render(); },
   export: () => { const b = new Blob([JSON.stringify(DB)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'lai-xe-b-3d-tien-do.json'; a.click(); },
   reset: () => modal(`<h3>Xóa toàn bộ tiến độ?</h3><p class="muted">Kết quả làm bài, câu đã lưu và lịch sử thi sẽ bị xóa khỏi thiết bị này.</p><div class="row" style="margin-top:18px"><button class="btn sp" data-act="mclose">Hủy</button><button class="btn dng sp" data-act="reset2">Xóa</button></div>`),
-  reset2: () => { const s = DB.set; for (const k of Object.keys(DB)) delete DB[k]; Object.assign(DB, { ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, set: s, last: 0 }); save(); mclose(); toast('Đã xóa tiến độ'); render(); }
+  reset2: () => { const s = DB.set; for (const k of Object.keys(DB)) delete DB[k]; Object.assign(DB, { ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, set: s, last: 0, theory: {} }); save(); mclose(); toast('Đã xóa tiến độ'); render(); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) f(el.dataset, el); });
 document.addEventListener('change', e => { if (e.target.id === 'imp') { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const o = JSON.parse(t); Object.assign(DB, o); save(); toast('Đã khôi phục'); render(); } catch (x) { toast('Tệp không hợp lệ'); } }); } });
@@ -634,7 +1018,14 @@ document.addEventListener('submit', e => {
   sync.login(f.username.value.trim(), f.password.value).catch(x => { toast(x.message); b.disabled = false; });
 });
 document.addEventListener('keydown', e => {
-  if (R.v !== 'q' || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (R.v === 'theory1') {
+    if (e.key === ' ') { e.preventDefault(); playing = !playing; setPP(); }
+    else if (e.key === 'ArrowRight') A.thnext();
+    else if (e.key === 'ArrowLeft') A.thprev();
+    return;
+  }
+  if (R.v !== 'q') return;
   if (e.key >= '1' && e.key <= '9') { const i = +e.key - 1; if (i < q0().opts.length) doPick(i); }
   else if (e.key === 'ArrowRight') gopos(S.pos + 1); else if (e.key === 'ArrowLeft') gopos(S.pos - 1);
   else if (e.key === 's' || e.key === 'S') A.save(); else if (e.key === ' ') { e.preventDefault(); playing = !playing; setPP(); }
@@ -658,16 +1049,18 @@ applyTheme();
 sync = initSync({ db: () => DB, persist, toast, rerender: () => { if (R.v !== 'q') render(); else chrome(); } });
 const m = /^#c(\d+)$/.exec(location.hash);
 if (m && byN.has(+m[1])) { S = { mode: 'study', list: LISTS.all.f(), pos: byN.get(+m[1]), idx: byN.get(+m[1]), title: 'Tất cả câu hỏi', back: 'home', backP: {}, picks: {}, redo: {}, exam: null, result: null, stm: 'img' }; history.replaceState({ v: 'q', p: {} }, '', '#/q'); R = { v: 'q', p: {} }; if (!DB.set.cls) DB.set.cls = 'B'; }
-else { const v = (/^#\/(\w+)/.exec(location.hash) || [])[1]; R = { v: ['home', 'learn', 'exams', 'notebook', 'me'].includes(v) ? v : 'home', p: {} }; history.replaceState({ v: R.v, p: R.p }, '', '#/' + R.v); }
+else { const v = (/^#\/(\w+)/.exec(location.hash) || [])[1]; R = { v: ['home', 'theory', 'learn', 'exams', 'notebook', 'me'].includes(v) ? v : 'home', p: {} }; history.replaceState({ v: R.v, p: R.p }, '', '#/' + R.v); }
 render();
 
 /* ---------- image zoom viewer ---------- */
 (function () {
   const z = $('#zoom'), im = $('#zimg'); let sc = 1, tx = 0, ty = 0, base = 1; const P = new Map(); let d0 = 0, s0 = 1, lastTap = 0;
   const apply = () => { im.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`; };
-  function fit() { const W = innerWidth, Hh = innerHeight, w = im.naturalWidth || 1, h = im.naturalHeight || 1; base = Math.min(W * 0.96 / w, Hh * 0.8 / h); im.style.width = w + 'px'; im.style.height = h + 'px'; sc = base; tx = W / 2 - w * sc / 2 - W / 2 + W / 2 - W / 2; tx = (W - w * sc) / 2 - W / 2; ty = (Hh - h * sc) / 2 - Hh / 2; im.style.left = '50%'; im.style.top = '50%'; apply(); }
+  function fit() { const W = innerWidth, Hh = innerHeight, w = im.naturalWidth || 1, h = im.naturalHeight || 1; base = Math.min(W * 0.96 / w, Hh * 0.8 / h); im.style.width = w + 'px'; im.style.height = h + 'px'; sc = base; tx = (W - w * sc) / 2 - W / 2; ty = (Hh - h * sc) / 2 - Hh / 2; im.style.left = '50%'; im.style.top = '50%'; apply(); }
   function zoomAt(f, cx, cy) { const ns = Math.max(base * 0.8, Math.min(base * 8, sc * f)); const k = ns / sc; const ox = cx - innerWidth / 2, oy = cy - innerHeight / 2; tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k; sc = ns; apply(); }
-  const open = () => { const s = stage.querySelector('#qimg').src; if (!s) return; im.onload = fit; im.src = s; z.style.display = 'block'; if (im.complete) fit(); };
+  const openSrc = s => { if (!s) return; im.onload = fit; im.src = s; z.style.display = 'block'; if (im.complete) fit(); };
+  window.__openZoom = openSrc;
+  const open = () => openSrc(stage.querySelector('#qimg').src);
   stage.querySelector('#qimg').onclick = open; $('#zx').onclick = () => { z.style.display = 'none'; };
   $('#zp').onclick = () => zoomAt(1.5, innerWidth / 2, innerHeight / 2); $('#zm').onclick = () => zoomAt(1 / 1.5, innerWidth / 2, innerHeight / 2); $('#zr').onclick = fit;
   z.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });

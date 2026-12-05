@@ -684,8 +684,8 @@ S[197] = g => {
   return {
     cam: [-6, 10.5, 22, 2, 0.8, 4], zf: 0.72, dur: 12,
     update(t) {
-      follow(a, [[0, -1, 3.6], [2, -1, 3.6], [7, 10, 2.2], [12, 10, 2.2]], t, 0, true);
-      pc.visible = t > 4.5; R(pc, 4.5, 8.5, -14, 6, 2.2, t); flash(pc, t);
+      follow(a, [[0, -1.6, 3.0], [1.6, -1.6, 3.0], [3.2, 0.4, 0.2], [5.4, 6.0, 0.6], [7.8, 13.5, 2.2], [12, 13.5, 2.2]], t, 0, true);
+      pc.visible = t > 4.5; follow(pc, [[4.5, -16, 0.6], [8.8, 6.8, 1.6], [12, 6.8, 1.6]], t, 0, true); flash(pc, t);
       xm.visible = !!window.__REV && t > 2.5; xm.position.set(a.position.x, 4.8, a.position.z);
       k.upd(t);
     }

@@ -47,7 +47,7 @@ S[253] = g => {
   return {
     cam: [-6, 14, 25, 0, 0.5, 4], zf: 0.78, dur: 12,
     update(t) {
-      R(m1, 0, 7, -22, 22, 3.6, t); R(m2, 1, 8, 22, -22, -3.6, t);
+      R(m1, 0, 7, -22, 36, 3.6, t); R(m2, 1, 8, 22, -22, -3.6, t);
       follow(sub, [[0, 1.9, 20], [3, 1.9, 10.8], [7.8, 1.9, 10.8], [10, 5, 3.6], [12, 18, 3.6]], t, 0, true);
       sub.userData.brake.forEach(b => { b.visible = t > 2.2 && t < 7.8; });
       k.upd(t);
@@ -99,7 +99,7 @@ S[256] = g => {
   return {
     cam: [-5, 9.5, 21, 0, 1, 5], zf: 0.76, dur: 11,
     update(t) {
-      R(bk, 0.5, 5.5, -12, 10, 4.5, t);
+      R(bk, 0.5, 5.5, -12, 10, 3.4, t);
       const op = ss(seg(t, 6.0, 7.8));
       door.rotation.y = op * 0.8; door.position.set(-0.5 + op * 0.3, 0.85, 6.95 + op * 0.4);
       ps.visible = t > 7.8; ps.position.set(-0.8, 0, 8.0);

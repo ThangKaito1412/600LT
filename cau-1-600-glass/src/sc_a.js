@@ -7,7 +7,7 @@ export function env(g, o = {}) {
   if (o.bare) return;
   const zFar = Math.max(Math.abs(o.z0 ?? -7.2), Math.abs(o.z1 ?? 7.2)) + 1.4;
   const idx = o.theme != null ? o.theme : ((window.__QNUM || 1) * 7 + 2);
-  applyBackdrop(g, idx, { zFar, oneSide: o.oneSide, noRail: o.noRail });
+  applyBackdrop(g, idx, { zFar, oneSide: o.oneSide, noRail: o.noRail, clearBands: o.clearBands });
 }
 const lane = (x, z, v = 8, per = 90) => t => ((x + v * t + 60) % per) - 60;
 export const S = {};
@@ -58,12 +58,12 @@ const lanes = (g) => { dashX(g, 0, -60, 60, 0xffffff, 5, 2.6); };
   const c = car(0xd23b2f), m = moto({ rider: 0x2a7bd0 }), b = bike(), ex = truck('flat', 0xf0b429), po = police(); g.add(c, m, b, ex); po.position.set(14, 0, 9); po.rotation.y = PI; g.add(po);
   [c, m, b, ex].forEach((o, i) => o.userData.i = i);
   k.T('Xe cơ giới ✔', -30, 3.4, 3.6, 'ok', 4, 0.5, 9); k.T('Xe thô sơ ✔', -24, 3, -3.6, 'ok', 4, 1.5, 9); k.T('Xe máy chuyên dùng ✔', 0, 4.2, -3.6, 'ok', 5, 3, 9); k.T('Người ĐIỀU KHIỂN GIAO THÔNG ✘ (không phải)', 14, 4, 9, 'no', 8, 5, 9); k.T('Người điều khiển phương tiện = lái xe cơ giới + thô sơ + máy chuyên dùng ✔', 0, 8.6, 0, 'info', 11, 0.3, 4);
-  return { cam: [-4, 14, 26, 0, 0, 2], dur: 9, update(t) { follow(c, [[0, -50, 3.6], [9, 40, 3.6]], t, 0, false); follow(m, [[0, -58, 3.6], [9, 32, 3.6]], t, 0, false); follow(b, [[0, -45, -3.6], [9, 30, -3.6]], t, 0, false); follow(ex, [[0, -30, -3.6], [9, 30, -3.6]], t, 0, false); po.userData.armL.rotation.z = PI / 2; po.userData.armR.rotation.z = -PI / 2; k.upd(t); } }; };
+  return { cam: [-4, 14, 26, 0, 0, 2], dur: 9, update(t) { follow(c, [[0, -50, 3.6], [9, 40, 3.6]], t, 0, false); follow(m, [[0, -58, 3.6], [9, 32, 3.6]], t, 0, false); follow(b, [[0, -48, -5.4], [9, 18, -5.4]], t, 0, false); follow(ex, [[0, -26, -3.6], [9, 36, -3.6]], t, 0, false); po.userData.armL.rotation.z = PI / 2; po.userData.armR.rotation.z = -PI / 2; k.upd(t); } }; };
 
 /* 7 */ S[7] = g => { env(g, { z0: -7.2, z1: 7.2, theme: 5 }); const k = kit(g); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6);
   const c = car(0xd23b2f), m = moto({}), b = bike(), t2 = truck('box', 0x2f6fb0); g.add(c, m, b, t2);
   k.T('Người LÁI XE = người điều khiển xe cơ giới ✔', 0, 8, 0, 'ok', 11, 0.3, 9); k.T('✔ lái xe', -24, 3.6, 3.6, 'ok', 3, 0.6, 9); k.T('✘ không gọi là "lái xe"', -10, 3.4, -3.6, 'no', 5, 1.5, 9);
-  return { cam: [-4, 14, 26, 0, 0, 2], dur: 9, update(t) { follow(c, [[0, -50, 3.6], [9, 40, 3.6]], t, 0, false); follow(m, [[0, -62, 3.6], [9, 28, 3.6]], t, 0, false); follow(t2, [[0, 40, -3.6], [9, -50, -3.6]], t, 0, false); follow(b, [[0, -38, -3.6], [9, 24, -3.6]], t, 0, false); k.upd(t); } }; };
+  return { cam: [-4, 14, 26, 0, 0, 2], dur: 9, update(t) { follow(c, [[0, -50, 3.6], [9, 40, 3.6]], t, 0, false); follow(m, [[0, -62, 3.6], [9, 28, 3.6]], t, 0, false); follow(t2, [[0, 40, -3.6], [9, -50, -3.6]], t, 0, false); follow(b, [[0, 22, -5.8], [9, -42, -5.8]], t, 0, false); k.upd(t); } }; };
 
 /* 8 */ S[8] = g => { env(g, { z0: -7.2, z1: 7.2, theme: 7 }); const k = kit(g); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6);
   const c = car(0xd23b2f), tr = truck('semi', 0x2f6fb0), m = moto({}), gm = K.moped({ col: 0x2b78c5, rider: 0x2a9d4a }), b = bike(), eb = bike(0xd04a2a), cyc = xichlo(); g.add(c, tr, m, gm, b, eb, cyc);

@@ -5,6 +5,7 @@ import { applyBackdrop } from './themes.js';
 import { SD, IM } from './signdata.js';
 import { E } from './env_o.js';
 import { KD2, EK2 } from './kd_p.js';
+import { loadRealSignTex } from './realsign.js';
 const { roadX, dashX, mark, THREE, PI, box, rbox, cyl, sph, car, truck, bus, moto, xichlo, cow, bike, person, walk, follow, asphalt, lerp, clamp, seg, ss, M } = K;
 export const S = {};
 const L = 3.6;
@@ -116,18 +117,14 @@ function path(mv, r, o = {}) {
     case 'right': return { k: [[0, -12, L], [1.6, 5.6, L], [2.1, 8.2, 4.8], [2.5, 8.9, 7.6], [3.0, 9.0, 11], [D + 0.8, 9.0, 17]], ev: 2.2, dur: D + 1.0 };
     case 'uturn': return { k: [[0, -12, L], [1.5, 1.5, L], [1.9, 3.8, 2.2], [2.25, 4.4, 0], [2.6, 3.8, -2.2], [3.0, 1.5, -L], [D + 0.8, -12, -L]], ev: 2.2, dur: D + 1.0 };
     case 'park': return { k: [[0, -12, L], [1.4, -3, L], [1.9, 0.2, 5.8], [D, 1.8, 6.0]], ev: 2.2, dur: D + 0.8 };
-    case 'ot': return { k: [[0, -12, L], [1.1, -6, L], [1.7, -2.5, -L], [2.8, 5.5, -L], [3.4, 9.0, L], [D + 0.8, 13, L]], ev: 2.3, dur: D + 1.2, lead: [[0, -5, L], [D + 0.8, 7, L]] };
+    case 'ot': return { k: [[0, -15, L], [0.8, -11, L], [1.4, -7.5, -L], [3.0, 9.5, -L], [3.6, 13.5, L], [D + 0.8, 17, L]], ev: 2.3, dur: D + 1.2, lead: [[0, -2.5, L], [D + 0.8, 4.5, L]] };
     default: return { k: [[0, -12, L], [D, 12, L]], ev: D * 0.55, dur: D + 0.6 };
   }
 }
-function pathBlockedOT() { return { k: [[0, -12, L], [1.5, -8.5, L], [D, -0.5, L]], ev: 1.8, dur: D + 1.0, lead: [[0, -4.5, L], [D, 7.5, L]] }; }
+function pathBlockedOT() { return { k: [[0, -15, L], [1.5, -11.5, L], [D, -3.5, L]], ev: 1.8, dur: D + 1.0, lead: [[0, -3.0, L], [D, 8.5, L]] }; }
 
 /* ---------- biển báo 3D đúng tỷ lệ thật, cắm cột dưới đất, KHÔNG phóng khổng lồ ---------- */
-const texC = {};
-const tex = i => {
-  if (!texC[i]) { const t = new THREE.TextureLoader().load(IM[i]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texC[i] = t; }
-  return texC[i];
-};
+const tex = i => loadRealSignTex(i);
 function plant(g, d, i) {
   const [w, h] = d.dims[i];
   /* Giới hạn cả chiều rộng tối đa (2.35m) LẪN chiều cao tối đa (2.65m) để biển dọc hẹp (như 470-472) không bao giờ cao vút tràn khung! */
@@ -282,7 +279,7 @@ const KD = {
   carRd: [T_('car', 'P', 'straight', 'Ô tô: ĐƯỢC đi vào đường dành cho ô tô'), T_('moto', 'B', 'straight', 'Mô tô: KHÔNG được vào')], carRdEnd: [T_('car', 'P', 'straight', 'Hết đường dành cho ô tô: ô tô đi tiếp bình thường'), T_('moto', 'P', 'straight', 'Mô tô: được đi vào')],
   carMoRd: [T_('car', 'P', 'straight', 'Ô tô: ĐƯỢC đi vào'), T_('moto', 'P', 'straight', 'Mô tô: ĐƯỢC đi vào'), T_('bike', 'B', 'straight', 'Xe đạp và các xe khác: KHÔNG được vào')], carMoEnd: [T_('bike', 'P', 'straight', 'Hết đoạn đường dành cho ô tô và mô tô: các xe khác được đi')],
   laneDir: [T_('car', 'P', 'straight', 'Biển cho biết số làn và hướng đi phải theo trên mỗi làn (trái – thẳng – phải)')],
-  dirS: [T_('car', 'P', 'straight', 'Hướng đi thẳng phải theo: đi thẳng ĐƯỢC'), T_('car', 'B', 'left', 'Rẽ trái: KHÔNG được')], dirT: [T_('car', 'P', 'right', 'Phải rẽ trái hoặc rẽ phải: rẽ phải ĐƯỢC'), T_('car', 'B', 'straight', 'Đi thẳng: KHÔNG được')], dirOne: [T_('car', 'P', 'straight', 'Đường một chiều: chỉ đi theo hướng mũi tên')],
+  dirS: [T_('car', 'P', 'straight', 'Đặt TRƯỚC ngã tư: chỉ được đi thẳng ✔'), T_('car', 'B', 'left', 'Đặt TRƯỚC ngã tư: KHÔNG được rẽ sang hướng khác ✘')], dirT: [T_('car', 'P', 'right', 'Biển R.301e chỉ đặt SAU ngã ba, ngã tư (áp dụng sau giao lộ) — rẽ trái/phải ✔'), T_('car', 'B', 'straight', 'Gặp biển này sau ngã tư: KHÔNG được đi thẳng ✘')], dirOne: [T_('car', 'P', 'straight', 'Đường một chiều: chỉ đi theo hướng mũi tên')],
   endMax: [T_('car', 'P', 'straight', 'Hết tốc độ tối đa 50 km/h: chạy theo tốc độ cho phép chung')], endAll: [T_('car', 'P', 'ot', 'Hết mọi lệnh cấm: các lệnh cấm đã hết hiệu lực, được vượt xe')], endMin: [T_('car', 'P', 'straight', 'Hết tốc độ tối thiểu 60 km/h: được chạy chậm hơn')], endOvt: [T_('car', 'P', 'ot', 'Hết cấm vượt: được vượt xe')],
   dirL: [T_('car', 'P', 'left', 'Phải rẽ trái: rẽ trái ĐƯỢC'), T_('car', 'B', 'straight', 'Đi thẳng: KHÔNG được')], dirLR: [T_('car', 'P', 'left', 'Rẽ trái: ĐƯỢC'), T_('car', 'P', 'right', 'Rẽ phải: ĐƯỢC'), T_('car', 'B', 'straight', 'Đi thẳng: KHÔNG được')],
   dirSL: [T_('car', 'P', 'straight', 'Đi thẳng: ĐƯỢC'), T_('car', 'P', 'left', 'Rẽ trái: ĐƯỢC'), T_('car', 'B', 'right', 'Rẽ phải: KHÔNG được')], dirSR: [T_('car', 'P', 'straight', 'Đi thẳng: ĐƯỢC'), T_('car', 'P', 'right', 'Rẽ phải: ĐƯỢC'), T_('car', 'B', 'left', 'Rẽ trái: KHÔNG được')],
@@ -296,9 +293,9 @@ const KD = {
 
 const GL = (a) => ['gantryL', { labels: a }];
 const EK = {
-  gap800: ['highway'], gap200: ['highway'], noStopR: ['curbRed', { near: 1, x0: 1.0, x1: 16 }], night70: ['night'], urbanStart: ['town'], urbanEnd: ['town', { end: 1 }], priorityRoad: ['cross'], highwayEnd: ['hwEnd'], endMotor: ['hwEnd'],
+  gap800: ['highway'], gap200: ['highway'], noStopR: ['curbRed', { x0: 1.0, x1: 16 }], night70: ['night'], urbanStart: ['town'], urbanEnd: ['town', { end: 1 }], priorityRoad: ['cross'], highwayEnd: ['hwEnd'], endMotor: ['hwEnd'],
   highwayLanes: ['highway', { gantry: [['120', 4.5], ['60', -4.5]] }], pedWarn: ['zebra'], noPed: ['highway'], pedOnly: ['pedStreet'], bikePath: ['bikeRoad'], noBike: ['highway'], bikeWarn: ['bikeX'],
-  bar1: ['railAhead', { skew: 0.62 }], bar2: ['railAhead', { skew: 0.62 }], bar3: ['railAhead', { skew: 0.62 }], give: ['cross', { stop: 1 }], trafficLight: ['cross', { light: 1 }], crossNoPri: ['cross'], crossEqual: ['cross'], endPriority: ['cross'],
+  bar1: ['railAhead', { skew: 0.65 }], bar2: ['railAhead', { skew: 0.65 }], bar3: ['railAhead', { skew: 0.65 }], give: ['cross', { stop: 1 }], trafficLight: ['cross', { light: 1 }], crossNoPri: ['cross'], crossEqual: ['cross'], endPriority: ['cross'],
   narrowBoth: ['narrow'], narrowOne: ['narrow', { one: 1 }], narrowYield: ['narrow'], narrowPri: ['narrow'], curveR: ['curve'], twoWayW: ['dual'], crossTwoWay: ['cross'], dualStart: ['dual', { start: 1 }], dualEnd: ['dual'],
   obstFork: ['island'], obstCurve: ['island'], escapeAhead: ['escape'], escape: ['escape'], arch: ['over'], tunnel: ['tunnel'], hump: ['bridge', { arch: 1 }],
   bVong: ['bridge', { arch: 1 }], bHep: ['bridge', { narrow: 1 }], bQuay: ['bridge', { leaf: 1 }], bKeA: ['cliff', { side: 'A' }], bKeX: ['cliff', { side: 'R' }], bKeL: ['cliff', { side: 'L' }], bKeR: ['cliff', { side: 'R' }],
@@ -306,7 +303,7 @@ const EK = {
   bGio: ['wind'], bDx: ['slope', { dir: 'down' }], bDl: ['slope', { dir: 'up' }], bOga: ['pothole'], bGom: ['bump'], bNen: ['sag'], bCow: ['cattle'], bDien: ['wires'],
   lane3: GL([['80', 5.4, '#fff', '#d32020'], ['60', 0, '#fff', '#d32020'], ['50', -5.4, '#fff', '#d32020']]), laneMix: GL([['60', 5.4, '#fff', '#d32020'], ['50', 0, '#fff', '#d32020'], ['50', -5.4, '#fff', '#d32020']]),
   carRd: ['highway'], carRdEnd: ['hwEnd'], carMoRd: ['highway'], carMoEnd: ['hwEnd'], laneDir: GL([['↰', 5.4, '#1f6fd6', '#fff'], ['↑', 0, '#1f6fd6', '#fff'], ['↱', -5.4, '#1f6fd6', '#fff']]),
-  dirS: ['cross'], dirT: ['cross'], dirOne: ['oneway'], dirL: ['cross'], dirLR: ['cross'], dirSL: ['cross'], dirSR: ['cross'], uA: ['uturn'], uB: ['uturn'],
+  dirS: ['cross', { place: 'before' }], dirT: ['cross', { place: 'after' }], dirOne: ['oneway'], dirL: ['cross', { place: 'after' }], dirLR: ['cross', { place: 'after' }], dirSL: ['cross', { place: 'before' }], dirSR: ['cross', { place: 'before' }], uA: ['uturn'], uB: ['uturn'],
   zNoPark: ['curbRed'], zNoParkT: ['curbRed', { board: '6:00–18:00' }], roadName: GL([['AH112', 0, '#1c3d8a', '#fff', 5]]), zEndNoParkT: ['parkOK'], zEndNoPark: ['parkOK'], zEndPark: ['curbRed'], zSpeed: ['houses'],
   bLaneCar: ['busLane', { txt: 'Ô TÔ', col: 0x2f6fb0 }], bLaneAhead: ['busLane'], bLaneTurn: ['busLane', { side: 1 }], deadR: ['deadSide', { s: 1 }], deadL: ['deadSide', { s: -1 }], deadAhead: ['deadEnd'], footUp: ['foot', { up: 1 }], footDown: ['foot'],
 };
@@ -339,6 +336,11 @@ const scn = key => g => {
   const qn = +key;
   const d = SD[key];
   const names = QNAMES[qn] || d.names, kinds = QKINDS[qn] || d.kinds, n = names.length;
+  const Q342_TXT = [
+    'Biển 1 cấm kéo rơ moóc (lớn hơn) → Xe tải thường KHÔNG bị cấm (ĐƯỢC đi ✔)',
+    'Biển 2 cấm máy kéo (lớn hơn) → Xe tải thường KHÔNG bị cấm (ĐƯỢC đi ✔)',
+    'Biển 3 cấm ô tô con (nhỏ hơn) → CẤM LUÔN xe tải → DỪNG ✘'
+  ];
   let spec;
   if (CFG[key]) {
     const [vs, mvs, rs] = CFG[key].split('|'), vl = vs.split(','), ml = mvs.split('+'), res = rs.split(',');
@@ -348,7 +350,9 @@ const scn = key => g => {
         const ch = r[c++] || r[0];
         const nmv = qn >= 336 && qn <= 339 ? LIMN[i][ch === 'B' ? 1 : 0] : VN[v];
         const act = m === 'lim' ? 'qua biển' : MV[m];
-        const txt = (ch === 'P' ? `${nmv}: ĐƯỢC ${act} ✔` : ch === 'S' ? `${nmv}: phải DỪNG lại rồi mới đi tiếp ✔` : `${nmv}: KHÔNG được ${act} ✘`) + (DAY[key] ? ' — Hôm nay là ' + DAY[key] : '');
+        const txt = qn === 342
+          ? Q342_TXT[i]
+          : (ch === 'P' ? `${nmv}: ĐƯỢC ${act} ✔` : ch === 'S' ? `${nmv}: phải DỪNG lại rồi mới đi tiếp ✔` : `${nmv}: KHÔNG được ${act} ✘`) + (DAY[key] ? ' — Hôm nay là ' + DAY[key] : '');
         out.push([v, ch, m, txt, {}]);
       }));
       return out;
@@ -364,19 +368,17 @@ const scn = key => g => {
   const dashG = g3(); g.add(dashG); dashX(dashG, 0, -60, 60, 0xffffff, 5, 2.6);
   const isMk = d.imgs.length === 0;
 
-  /* Bối cảnh Việt Nam đa dạng thay cho 4 khối nhà lặp đi lặp lại */
-  const scenG = g3(); g.add(scenG);
-  applyBackdrop(scenG, qn * 3 + 1, { zFar: 9.2 });
-
-  /* Nhánh đường giao nhau đồng nhất, che kín bó vỉa ngang miệng ngã tư + kẻ vạch dừng */
+  /* Nhánh đường giao nhau chi tiết (vạch dừng, vạch người đi bộ, mũi tên làn), che kín bó vỉa ngang miệng ngã tư */
   const sideG = g3(); g.add(sideG);
-  asphalt(sideG, 10.8, 0, 7.6, 56);
+  asphalt(sideG, 10.8, 0, 7.6, 62);
   box(sideG, 7.6, 0.2, 20, 0x3a3e45, 10.8, 0.1, 0).scale.y = 0.96; /* phủ bằng mặt bó vỉa tại miệng giao */
-  K.dashZ(sideG, 10.8, -28, -9, 0xf2d03a, 5, 2.4);
-  K.dashZ(sideG, 10.8, 9, 28, 0xf2d03a, 5, 2.4);
+  K.dashZ(sideG, 10.8, -30, -9.5, 0xf2d03a, 5, 2.4);
+  K.dashZ(sideG, 10.8, 9.5, 30, 0xf2d03a, 5, 2.4);
   mark(sideG, 6.4, 3.6, 0.45, 6.8, 0xffffff, 0.046);
+  mark(sideG, 15.2, -3.6, 0.45, 6.8, 0xffffff, 0.046);
   mark(sideG, 12.6, 8.8, 3.6, 0.45, 0xffffff, 0.046);
   mark(sideG, 9.0, -8.8, 3.6, 0.45, 0xffffff, 0.046);
+  K.zebra(sideG, 10.8, -8.4, -7.2, 7.2);
 
   const ctx = { V };
   const selNames = [];
@@ -387,10 +389,30 @@ const scn = key => g => {
     return { root, e: E[sel[0]](root, ctx, sel[1] || {}) || {} };
   });
 
+  /* Tính hành lang trống (clearBands) để bối cảnh KHÔNG BAO GIỜ đặt nhà, sông, hàng rào trường học hay núi chắn ngang ngã tư / đường sắt */
+  const hasSideCorridor = envs.some(en => en.e.side) || selNames.some(s => ['cross', 'escape', 'deadSide'].includes(s));
+  const hasSkewRail = selNames.includes('railAhead');
+  const hasPerpRail = spec.some(a => a.some(x => x[4] && x[4].train));
+  const clearBands = [];
+  if (hasSideCorridor) clearBands.push([4.5, 17.5]);
+  if (hasPerpRail) clearBands.push([-3.5, 5.5]);
+  if (hasSkewRail) clearBands.push([-14, 24]);
+
+  /* Bối cảnh Việt Nam đa dạng (tự né sạch các hành lang giao cắt / đường sắt) */
+  const scenG = g3(); g.add(scenG);
+  applyBackdrop(scenG, qn * 3 + 1, { zFar: 9.2, clearBands });
+
   const k = kit(g);
   const signs = d.names.map((_, i) => isMk ? null : plant(g, d, i));
-  /* Biển cắm thêm ở lề phải theo hướng xe chạy (vd. cấm dừng đỗ bên phải) */
-  envs.forEach((en, i) => { if (en.e.nearSign && !isMk && d.names[i] != null) { const c2 = plant(en.root, d, i); c2.position.set(en.e.nearSign[0], 0, en.e.nearSign[1]); c2.scale.setScalar(0.7); } });
+  /* Biển cắm thêm ở lề phải theo hướng xe chạy (cấm dừng đỗ, hoặc cắm biển R.301e SAU ngã tư) */
+  envs.forEach((en, i) => {
+    if (en.e.nearSign && !isMk && d.names[i] != null) {
+      const c2 = plant(en.root, d, i); c2.position.set(en.e.nearSign[0], 0, en.e.nearSign[1]); c2.scale.setScalar(0.7);
+    }
+    if (en.e.afterSign && !isMk && d.names[i] != null) {
+      const c3 = plant(en.root, d, i); c3.position.set(en.e.afterSign[0], 0, en.e.afterSign[1]); c3.scale.setScalar(0.78);
+    }
+  });
   const BN = isMk ? 'Vạch' : 'Biển';
 
   const objs = {};
@@ -431,12 +453,13 @@ const scn = key => g => {
   /* Đường sắt & rào chắn 2 bên chuyển động mượt đúng chiều nâng lên trời (+Y) */
   const need = { train: 0 };
   demos.forEach(m => { if (m.o.train) need.train = 1; });
+  const railPerpG = g3(); g.add(railPerpG);
   if (need.train) {
-    box(g, 3.6, 0.07, 46, 0x8b8782, 1.0, 0.035, 0);
-    [0.26, 1.74].forEach(x => box(g, 0.12, 0.18, 46, 0x5c6168, x, 0.14, 0));
-    for (let z = -20; z <= 20; z += 1.0) box(g, 2.4, 0.07, 0.32, 0x5a4330, 1.0, 0.09, z);
-    mark(g, -2.2, 3.6, 0.45, 6.8, 0xffffff, 0.045);
-    mark(g, 4.2, -3.6, 0.45, 6.8, 0xffffff, 0.045);
+    box(railPerpG, 3.6, 0.07, 46, 0x8b8782, 1.0, 0.035, 0);
+    [0.26, 1.74].forEach(x => box(railPerpG, 0.12, 0.18, 46, 0x5c6168, x, 0.14, 0));
+    for (let z = -20; z <= 20; z += 1.0) box(railPerpG, 2.4, 0.07, 0.32, 0x5a4330, 1.0, 0.09, z);
+    mark(railPerpG, -2.2, 3.6, 0.45, 6.8, 0xffffff, 0.045);
+    mark(railPerpG, 4.2, -3.6, 0.45, 6.8, 0xffffff, 0.045);
   }
   const trainG = g3();
   rbox(trainG, 2.25, 2.7, 6.5, 0x2563eb, 1.0, 1.75, 0, 0.2);
@@ -488,6 +511,7 @@ const scn = key => g => {
       const ci = phases.findIndex(ph => t >= ph.t0 - 0.2 && t < ph.t1 && t >= 3.2);
       envs.forEach((en, i) => { en.root.visible = i === ci; });
       const E0 = ci >= 0 ? envs[ci].e : {};
+      railPerpG.visible = need.train && (ci < 0 || selNames[ci] !== 'railAhead');
       scenG.visible = !E0.bare && !E0.noback;
       sideG.visible = !!E0.side;
       dashG.visible = !E0.nodash && !E0.bare;
@@ -531,7 +555,7 @@ const scn = key => g => {
         if (m.p.lead) { lead.visible = true; lead.userData.hd = undefined; follow(lead, m.p.lead, lt, 0, false); }
 
         const op = m.o;
-        if (op.lead) { x2.visible = true; x2.userData.hd = undefined; follow(x2, m.p.k.map(q => [Math.max(0, q[0] - 1.5), q[1], q[2]]), Math.min(lt, m.p.dur), 0, false); }
+        if (op.lead) { x2.visible = true; x2.userData.hd = undefined; follow(x2, m.p.k.map(q => [q[0], q[1] + 9.5, q[2]]), Math.min(lt, m.p.dur), 0, false); }
         if (op.cross) {
           x2.visible = true; x2.userData.hd = undefined;
           const kk = op.cross === 'wait' ? [[0, 9.0, -18], [1.4, 9.0, -10.5], [m.p.dur, 9.0, -10.5]] : [[0, 9.0, -18], [0.8, 9.0, -14], [3.6, 9.0, 18], [m.p.dur, 9.0, 18]];

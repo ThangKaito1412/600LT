@@ -14,11 +14,70 @@ const curbRed = (g, x0, x1, z = 7.7) => { for (let x = x0; x < x1; x += 1) box(g
 const house = (g, x, z, w, h, d, c) => building(g, x, z, w, h, d, c);
 const E = {};
 /* ---- cầu / sông / phà / vực ---- */
-E.bridge = (g, c, p = {}) => { const x0 = 3, x1 = 13, hw = p.narrow ? 5.3 : 7.4; water(g, x0, x1, 8.2, 30); water(g, x0, x1, -30, -8.2);
+E.bridge = (g, c, p = {}) => {
+  if (p.arch) {
+    /* Cầu vồng cao che khuất tầm nhìn (Câu 376, 400): mặt cầu cong vồng cao H=2.85m bắc qua sông */
+    const x0 = 0.0, x1 = 15.0, span = x1 - x0, H = 2.85, segs = 18;
+    const yAt = x => (x > x0 && x < x1) ? H * Math.pow(Math.sin(PI * (x - x0) / span), 1.35) : 0;
+    const pitch = x => {
+      if (x <= x0 + 0.1 || x >= x1 - 0.1) return 0;
+      const u = (x - x0) / span;
+      const dy = H * 1.35 * Math.pow(Math.sin(PI * u), 0.35) * Math.cos(PI * u) * (PI / span);
+      return -Math.atan(dy);
+    };
+    water(g, x0 + 1.8, x1 - 1.8, -30, 30);
+    /* Hai mố cầu bê tông hai bờ */
+    box(g, 2.2, 1.4, 16.4, 0x8b9098, x0 + 0.9, 0.5, 0);
+    box(g, 2.2, 1.4, 16.4, 0x8b9098, x1 - 0.9, 0.5, 0);
+    /* Mặt cầu cong theo từng nhịp + lan can cong + vòm đá bên dưới */
+    for (let i = 0; i < segs; i++) {
+      const xa = x0 + (span * i) / segs, xb = x0 + (span * (i + 1)) / segs;
+      const xm = (xa + xb) / 2, ya = yAt(xa), yb = yAt(xb), ym = (ya + yb) / 2;
+      const segL = Math.hypot(xb - xa, yb - ya) + 0.06, ang = Math.atan2(yb - ya, xb - xa);
+      const deck = box(g, segL, 0.42, 14.8, 0x3b4048, xm, ym - 0.18, 0);
+      deck.rotation.z = ang;
+      /* Lề bê tông & lan can cầu hai bên */
+      [-7.25, 7.25].forEach(z => {
+        const curb = box(g, segL, 0.56, 0.55, 0x9aa2ac, xm, ym + 0.14, z);
+        curb.rotation.z = ang;
+        const rail = box(g, segL, 0.14, 0.16, 0xe2e8f0, xm, ym + 0.86, z);
+        rail.rotation.z = ang;
+      });
+      if (i % 2 === 0) {
+        const dash = box(g, segL * 0.65, 0.04, 0.18, 0xf8fafc, xm, ym + 0.05, 0);
+        dash.rotation.z = ang;
+        [-7.25, 7.25].forEach(z => cyl(g, 0.06, 0.06, 0.85, 0x64748b, xm, ym + 0.42, z));
+      }
+      /* Vách thành vòm tạo cảm giác khối cầu vồng đặc chắc chắn che khuất tầm nhìn phía bên kia */
+      if (ym > 0.35) {
+        const wallH = Math.max(0.4, ym - 0.35);
+        [-7.2, 7.2].forEach(z => box(g, (xb - xa) + 0.04, wallH, 0.48, 0x7c8490, xm, wallH / 2 + 0.05, z));
+      }
+    }
+    /* Vòm thép/bê tông nổi bật hai mép cầu */
+    [-7.35, 7.35].forEach(z => {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(span / 2 - 1.2, 0.24, 10, 36, PI), M(0x64748b));
+      arch.scale.y = (H - 0.3) / (span / 2 - 1.2);
+      arch.position.set((x0 + x1) / 2, 0.05, z);
+      g.add(arch);
+    });
+    /* Xe đi ngược chiều phía bên kia đỉnh dốc minh họa khuất tầm nhìn */
+    const opp = c.V.car2();
+    opp.rotation.order = 'YXZ';
+    opp.rotation.y = -PI / 2;
+    g.add(opp);
+    return {
+      bare: true, nodash: true, yAt, pitch,
+      upd(t, lt) {
+        const ox = 16.5 - clamp(lt / 3.8, 0, 1) * 14.5;
+        opp.position.set(ox, yAt(ox), -3.6);
+        opp.rotation.x = -pitch(ox);
+      }
+    };
+  }
+  const x0 = 3, x1 = 13, hw = p.narrow ? 5.3 : 7.4; water(g, x0, x1, 8.2, 30); water(g, x0, x1, -30, -8.2);
   box(g, x1 - x0, 0.25, 16.6, 0x8d9299, (x0 + x1) / 2, -0.06, 0).material.color.set(0x8d9299); barrierRail(g, x0, x1, hw); barrierRail(g, x0, x1, -hw);
   if (p.narrow) { box(g, x1 - x0, 0.9, 0.5, 0xb9bec6, (x0 + x1) / 2, 0.45, hw + 0.4); box(g, x1 - x0, 0.9, 0.5, 0xb9bec6, (x0 + x1) / 2, 0.45, -hw - 0.4); flat(g, x0, x1, hw + 0.1, 7.2, 0x8d9299, 0.06); flat(g, x0, x1, -7.2, -hw - 0.1, 0x8d9299, 0.06); stripes(g, 1.2, 0.5, 0.4, x0, 0.25, hw); stripes(g, 1.2, 0.5, 0.4, x0, 0.25, -hw); }
-  if (p.arch) [-7.4, 7.4].forEach(z => { const a = new THREE.Mesh(new THREE.TorusGeometry((x1 - x0) / 2, 0.14, 8, 36, PI), M(0x6d7e93)); a.scale.y = 0.4; a.position.set((x0 + x1) / 2, 0.2, z); g.add(a); });
-  if (p.arch) [-7.4, 7.4].forEach(z => { for (let i = 1; i < 6; i++) { const xx = x0 + (x1 - x0) * i / 6, hh = Math.sin(PI * i / 6) * (x1 - x0) / 2 * 0.4; cyl(g, 0.04, 0.04, hh, 0x6d7e93, xx, hh / 2 + 0.2, z); } });
   let leaf = null, boom = null, boat = null;
   if (p.leaf) { leaf = G(); leaf.position.set(x1 - 5, 0.1, 0); box(leaf, 5, 0.25, 14.4, 0x9a9fa6, 2.5, 0, 0); g.add(leaf); box(g, 0.6, 3.4, 16.8, 0x8d9299, x1 - 5.2, 1.7, 0).visible = false;
     boom = G(); boom.position.set(1.2, 1.3, 8.2); box(boom, 0.15, 0.15, 7, 0xffffff, 0, 0, -3.5); [-1, -3, -5].forEach(z => box(boom, 0.16, 0.16, 0.8, 0xd32020, 0, 0, z)); g.add(boom); cyl(g, 0.15, 0.15, 1.3, 0x777, 1.2, 0.65, 8.2);
@@ -128,6 +187,19 @@ E.uturn = (g) => {
 };
 E.cross = (g, c, p = {}) => {
   if (p.stop) { flat(g, 6.2, 6.65, 0.2, 7.1, 0xffffff, 0.048); textFlat(g, 'STOP', 4.1, 3.6, 2.5, 1.0, null, '#fff'); }
+  if (p.place === 'before') {
+    /* Vùng nhấn mạnh vị trí ĐẶT TRƯỚC NGÃ TƯ (như R.301a) */
+    flat(g, 2.2, 6.4, 0.2, 7.0, 0x38bdf8, 0.052, 0.34);
+    board(g, 'TRƯỚC NGÃ TƯ', 4.3, 1.35, 8.6, 3.3, 0.72, '#0369a1', '#ffffff', 0);
+  }
+  if (p.place === 'after') {
+    /* Bối cảnh chi tiết ĐẶT SAU NGÃ BA, NGÃ TƯ (như R.301e Biển 2 câu 432) */
+    flat(g, 15.0, 19.8, 0.2, 7.0, 0xf59e0b, 0.055, 0.38);
+    flat(g, 2.2, 6.4, 0.2, 7.0, 0x94a3b8, 0.048, 0.22);
+    board(g, 'Trước ngã tư', 4.3, 1.25, 8.6, 2.8, 0.62, '#475569', '#f8fafc', 0);
+    board(g, 'SAU NGÃ TƯ\n(Vị trí đặt biển 2)', 17.4, 1.55, 8.6, 4.1, 1.05, '#b45309', '#fef08a', 0);
+    return { side: true, afterSign: [16.2, 8.5] };
+  }
   if (p.light || p.signal) {
     const tl1 = trafficLight(g, 6.6, 8.25, -1.05), tl2 = trafficLight(g, 15.0, -8.25, 0.85);
     return { side: true, upd(t, lt) {
@@ -144,7 +216,7 @@ E.escape = (g) => { flat(g, 9.2, 12.4, -8, -30, 0xc9b48a, 0.05); flat(g, 9.2, 12
 /* ---- đỗ xe, khu vực, phố ---- */
 E.curbRed = (g, c, p = {}) => { curbRed(g, p.x0 ?? -2, p.x1 ?? 10); if (p.near) return { nearSign: [p.x0 - 0.6, 8.6] }; if (p.board) board(g, p.board, -1.5, 3.2, 8.8, 1.8, 0.9, '#fff', '#d32020'); [-5, 12].forEach((x, i) => { if (p.cars) { const v = c.V.car3(); v.position.set(x, 0, 6.0); v.rotation.y = PI / 2; g.add(v); } }); return { noNearSign: !!p.board || !!p.cars }; };
 E.parkOK = (g, c) => { [-6, 6.8, 11.2].forEach((x, i) => { const v = [c.V.car2(), c.V.taxi(), c.V.car3()][i]; v.position.set(x, 0, 5.95); v.rotation.y = PI / 2; g.add(v); }); board(g, 'P', 1.6, 3.5, 8.8, 1.2, 1.2, '#1f6fd6', '#fff'); return { noNearSign: true }; };
-E.parkRow = (g, c) => { [-6.2, 6.8, 11.2, 15.5].forEach((x, i) => { const v = [c.V.car2(), c.V.car3(), c.V.taxi(), c.V.car2()][i]; v.position.set(x, 0, 5.95); v.rotation.y = PI / 2; g.add(v); }); return { noNearSign: true }; };
+E.parkRow = (g, c) => { [-6.8, 9.8, 14.8].forEach((x, i) => { const v = [c.V.car2(), c.V.car3(), c.V.taxi()][i]; v.position.set(x, 0, 5.95); v.rotation.y = PI / 2; g.add(v); }); return { noNearSign: true }; };
 E.town = (g, c, p = {}) => { const xs = p.end ? [-14, -8, -2] : [3, 9, 15]; xs.forEach((x, i) => { house(g, x, -15.5, 5, 6 + (i % 2) * 3, 6, [0xe8c07a, 0xd9a08a, 0xc9dcb0][i]); lamp(g, x, -9.8, PI / 2); });
   if (p.end) { [3, 8, 13].forEach(x => { tree(g, x, -11, 1.1); }); } return { noback: true }; };
 E.houses = (g) => { [-4, 4, 12].forEach((x, i) => { house(g, x, -15, 5, 4.5, 5, [0xe8c07a, 0xd9a08a, 0xc9dcb0][i]); }); return { noback: true }; };
@@ -156,17 +228,31 @@ E.deadEnd = (g) => { flat(g, 1.5, 60, -7.4, 7.4, 0x5aa045, 0.06); flat(g, 1.5, 6
 E.foot = (g, c, p = {}) => { const up = p.up; const x = 2, H = 5.2; if (up) { box(g, 2.2, 0.3, 18, 0x9a9fa6, x, H, 0); [-8.2, 8.2].forEach(z => box(g, 0.6, H, 0.6, 0x8d9299, x, H / 2, z)); [-1, 1].forEach(s => { for (let i = 0; i < 12; i++) box(g, 2.0, 0.2, 0.5, 0xb9bec6, x, 0.2 + i * (H - 0.4) / 12, s * (14.2 - i * 0.43)); box(g, 0.1, 1.1, 17, 0xcfd6dc, x - 1.1, H + 0.6, 0); box(g, 0.1, 1.1, 17, 0xcfd6dc, x + 1.1, H + 0.6, 0); }); }
   else { [-1, 1].forEach(s => { box(g, 2.4, 0.05, 3.2, 0x111, x, 0.05, s * 10.5); for (let i = 0; i < 5; i++) box(g, 2.0, 0.05, 0.5, 0x888, x, 0.09, s * (9.2 + i * 0.6)); box(g, 2.6, 0.3, 0.2, 0x9a9fa6, x, 0.15, s * 12.2); box(g, 2.6, 1.0, 0.1, 0x9a9fa6, x, 0.6, s * 12.4); }); flat(g, x - 1, x + 1, -8.2, 8.2, 0x2a2d33, 0.05, 0.25); }
   return { noNearSign: true, upd(t, lt, car, m) { if (!m || !m.o.foot) return; const dur = 4.2, u = clamp(lt / dur); const pts = up ? [[0, 15, 0], [0.25, 9, H], [0.75, -9, H], [1, -15, 0]] : [[0, 15, 0], [0.2, 9.4, -0.1], [0.3, 9, -2.2], [0.7, -9, -2.2], [0.8, -9.4, -0.1], [1, -15, 0]]; let i = 0; while (i < pts.length - 2 && u > pts[i + 1][0]) i++; const a = pts[i], b = pts[i + 1], k = clamp((u - a[0]) / (b[0] - a[0])); car.position.set(x, a[2] + (b[2] - a[2]) * k, a[1] + (b[1] - a[1]) * k); car.rotation.y = PI; K.walk(car, t, 7); } }; };
-E.railAhead = (g, p = {}) => {
-  /* đường sắt cắt ngang đường bộ; p.skew (rad) = giao KHÔNG vuông góc (cắt chéo) */
-  const r = G(); r.position.set(12.5, 0, 0); r.rotation.y = p.skew || 0; g.add(r);
-  const L = p.skew ? 60 : 44;
-  box(r, 3.6, 0.07, L, 0x8b8782, 0, 0.035, 0);
-  box(g, 3.2 / Math.cos(p.skew || 0), 0.05, 7.6, 0x454950, 12.5, 0.06, 0);
-  [-0.74, 0.74].forEach(dx => box(r, 0.12, 0.18, L, 0x666a70, dx, 0.14, 0));
-  for (let z = -L / 2; z <= L / 2; z += 0.95) box(r, 2.35, 0.07, 0.3, 0x5a4330, 0, 0.09, z);
-  mark(g, 9.4 - (p.skew ? 1.6 : 0), 3.6, 0.45, 6.8, 0xffffff, 0.045);
-  mark(g, 15.6 + (p.skew ? 1.6 : 0), -3.6, 0.45, 6.8, 0xffffff, 0.045);
-  if (p.skew) return {};
+E.railAhead = (g, c, p = {}) => {
+  /* đường sắt cắt ngang đường bộ; p.skew (rad) = giao KHÔNG vuông góc (cắt chéo rõ rệt) */
+  const skew = p.skew || 0;
+  const cx = skew ? 6.8 : 12.5;
+  const r = G(); r.position.set(cx, 0, 0); r.rotation.y = skew; g.add(r);
+  const L = skew ? 56 : 44;
+  box(r, 3.6, 0.08, L, 0x8b8782, 0, 0.04, 0);
+  [-0.78, 0.78].forEach(dx => box(r, 0.14, 0.2, L, 0x5a6068, dx, 0.15, 0));
+  for (let z = -L / 2; z <= L / 2; z += 0.95) box(r, 2.45, 0.08, 0.32, 0x5a4330, 0, 0.1, z);
+  /* Vạch dừng xiên hoặc vuông góc trước đường sắt */
+  const stL = mark(g, cx - (skew ? 4.8 : 3.1), 3.6, 0.45, 6.8, 0xffffff, 0.05);
+  if (skew) stL.rotation.z = -skew * 0.5;
+  if (skew) {
+    /* Tàu hỏa chạy chéo trên đường ray không vuông góc + cọc báo 1 vạch đỏ */
+    const tr = G();
+    rbox(tr, 2.2, 2.6, 6.2, 0x2563eb, 0, 1.65, 0, 0.2);
+    box(tr, 1.85, 0.8, 0.12, 0xbfe6ff, 0, 2.2, 3.12);
+    rbox(tr, 2.1, 2.4, 5.8, 0x94a3b8, 0, 1.55, -6.3, 0.15);
+    r.add(tr);
+    return {
+      upd(t, lt) {
+        tr.position.z = -24 + clamp(lt / 3.4, 0, 1) * 48;
+      }
+    };
+  }
   [[9.8, 8.2, -1.05], [15.2, -8.2, 0.85]].forEach(([x, z, ry]) => {
     const xb = G(); xb.position.set(x, 0, z); xb.rotation.y = ry; g.add(xb);
     cyl(xb, 0.07, 0.08, 2.9, 0x777d85, 0, 1.45, 0);

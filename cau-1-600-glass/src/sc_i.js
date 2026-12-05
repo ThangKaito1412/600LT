@@ -53,7 +53,7 @@ const ROUND = g => { cross(g, { zebra: false }); K.cyl(g, 8, 8, 0.05, 0x3a3a3f, 
 /* 98 */ S[98] = g => { road(g); const k = kit(g); const am = ambulance(), a = car(0x3b82f6); g.add(am, a); const no = xmark(g, 0, 3.6, 5);
   lines(k, [['Xe cứu thương ĐANG phát tín hiệu ưu tiên ⚠', -6, 6.2, 3.6, 'info', 11, 0.3, 4], ['KHÔNG được vượt ✘ → đáp án 1', 0, 6.4, 3.6, 'no', 11, 4, 12]]);
   return { cam: [-8, 11, 24, 0, 1, 2], zf: 0.7, dur: 12, update(t) { R(am, 0, 12, -4, 18, 3.6, t); flash(am, t); R(a, 0, 12, -16, 6, 3.6, t); no.visible = !!window.__REV && t > 4; no.position.set(a.position.x, 4.6, 3.6); k.upd(t); } }; };
-const RC = (g, gated = true) => { road(g); const rc = gated ? railCross(g, 0) : null; if (!gated) ungatedRailCross(g, 0); const k = kit(g); const tr = train(g); tr.rotation.y = 0; tr.position.set(0, 0, -80); const c = car(0x3b82f6); g.add(c); return { rc, k, tr, c }; };
+const RC = (g, gated = true) => { road(g, { clearBands: [[-6, 6]] }); const rc = gated ? railCross(g, 0) : null; if (!gated) ungatedRailCross(g, 0); const k = kit(g); const tr = train(g); tr.rotation.y = 0; tr.position.set(0, 0, -80); const c = car(0x3b82f6); g.add(c); return { rc, k, tr, c }; };
 /* 99 */ S[99] = g => { const { k, tr, c } = RC(g, false);
   lines(k, [['Đường sắt KHÔNG có rào, không đèn: phải DỪNG bên PHẢI, trước vạch dừng ⚠', -14, 6.4, 3.6, 'warn', 13, 0.3, 5], ['Quan sát hai phía; khi KHÔNG có tàu mới đi qua ✔ → đáp án 1', -4, 6.4, 3.6, 'ok', 13, 5, 14]]);
   return { cam: [-10, 14, 24, 0, 0, 2], zf: 0.7, dur: 14, update(t) { follow(c, [[0, -24, 3.6], [3.5, -7.4, 3.6], [8.8, -7.4, 3.6], [14, 22, 3.6]], t, 0, true); tr.position.z = lerp(-80, 80, seg(t, 3, 8.4)); k.upd(t); } }; };

@@ -1,6 +1,6 @@
 /* Hiệu ứng tương tác: kính nghiêng và bắt sáng theo chuột, chạm, vuốt chuyển màn hình, thẻ hiện dần khi cuộn. */
 
-const HOT = '.g,.btn,.ib,.opt,.gc,.nv,.seg button,#tabs button,.chips button,.sb,.mid,.pill.cls';
+const HOT = '.g,.btn,.ib,.opt,.gc,.nv,.seg button,#tabs button,.chips button,.thmodes button,.thsub button,.tharr,.sb,.mid,.pill.cls';
 const TILT = 'button.g,.tile,.hero,.clc,.sc,.li';
 const EASE = 'cubic-bezier(.2,.85,.25,1)', SPRING = 'cubic-bezier(.3,1.5,.5,1)';
 
@@ -81,7 +81,7 @@ export function initFx({ motion, swipe }) {
 
   /* ===== vuốt ngang trên màn cảm ứng ===== */
   let g = null, flying = false;
-  const NO = '#stage,.hs,.seg,input,textarea,select,#drawer,#modal,#zoom,#tabs,.qbar,#rail';
+  const NO = '#stage,.hs,.seg,.thmodes,.thmodes-bar,.thsub,.thsub-bar,.thtbl-sc,input,textarea,select,#drawer,#modal,#zoom,#tabs,.qbar,#rail';
   const place = (el, dx) => { el.style.transform = `translate3d(${dx}px,0,0)`; };
   const reset = el => { el.style.transform = el.style.transformOrigin = ''; };
   function back() {

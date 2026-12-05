@@ -228,7 +228,7 @@ S[218] = g => {
 
 /* 219: Qua đường sắt (thanh chắn hạ ngang khi tàu qua open=0, nâng lên trời open=1 sau khi tàu qua!) */
 S[219] = g => {
-  env(g, { theme: 1 }); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6);
+  env(g, { theme: 1, clearBands: [[-6, 6]] }); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6);
   const rc = railCross(g, 0); const tr = train(g); tr.position.set(0, 0, -80);
   const k = kit(g); const c = car(0x3b82f6); g.add(c);
   lines(k, [

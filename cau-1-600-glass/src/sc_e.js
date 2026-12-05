@@ -26,7 +26,7 @@ const horn = (rs, t, o, on, y = 1.2) => rs.forEach((r, i) => { const u = (t * 1.
 
 /* 43 */ S[43] = g => { oneWay(g); const k = kit(g); const slow = truck('box', 0x2f6fb0), fast = car(0xd23b2f); g.add(slow, fast); const arr = box(g, 4, 0.01, 0.8, 0xffd23c, 0, 0.05, 5.4); arr.visible = false;
   k.T('Xe đi CHẬM → đi về bên PHẢI theo chiều đi của mình', 0, 7, 5.4, 'ok', 11, 0.3, 12); k.T('Xe nhanh vượt bên TRÁI', -4, 5, 1.8, 'info', 7, 4, 12); k.T('Không đi "bất cứ bên nào" ✘', 16, 4.2, -3.6, 'no', 8, 8, 12);
-  return { cam: [-8, 12, 22, 4, 0, 2], dur: 12, update(t) { follow(slow, [[0, -30, 5.4], [12, 40, 5.4]], t, 0, false); follow(fast, [[0, -60, 5.4], [3, -22, 5.4], [4, -17, 1.8], [8, 22, 1.8], [9, 28, 5.4], [12, 50, 5.4]], t, 0, true); blink(fast.userData.br, t, t > 3 && t < 4.5); blink(fast.userData.bl, t, t > 8 && t < 9.5); k.upd(t); } }; };
+  return { cam: [-8, 12, 22, 4, 0, 2], dur: 12, update(t) { follow(slow, [[0, -30, 5.4], [12, 40, 5.4]], t, 0, false); follow(fast, [[0, -60, 5.4], [3, -22, 5.4], [4, -17, 1.8], [8.8, 30, 1.8], [10.0, 38, 5.4], [12, 52, 5.4]], t, 0, true); blink(fast.userData.br, t, t > 3 && t < 4.5); blink(fast.userData.bl, t, t > 8.8 && t < 10.2); k.upd(t); } }; };
 
 /* 44 */ S[44] = g => { oneWay(g); const k = kit(g); const a = car(0xd23b2f), b = car(0x3b82f6), bk = bike(), cy = xichlo(); g.add(a, b, bk, cy); box(g, 120, 0.02, 3.4, 0x2f6b3f, 0, 0.04, 5.4).material = M(0x2f9e5c, 1, 0, { transparent: true, opacity: 0.35 });
   k.T('Làn bên PHẢI trong cùng', 0, 3.4, 8.6, 'info', 6, 0.3, 12); k.T('Xe thô sơ', -8, 4.4, 5.4, 'warn', 4, 0.3, 12); k.T('Xe cơ giới, xe máy chuyên dùng: đi làn bên TRÁI ✔ → đáp án 2', -6, 6.8, -1.8, 'ok', 12, 2, 12);
@@ -40,7 +40,7 @@ const horn = (rs, t, o, on, y = 1.2) => rs.forEach((r, i) => { const u = (t * 1.
   asphalt(g, 0, -26, 120, 14); dashX(g, -26, -60, 60, 0xffffff, 5, 2.6, 0.12); K.sph(g, 0.01, 0);
   const t1 = truck('box', 0x2f6fb0), c1 = car(0xd23b2f), t2 = truck('box', 0x2f9d6f), c2 = car(0xf2b01e); g.add(t1, c1, t2, c2);
   k.T('① Mỗi chiều CHỈ 1 làn cơ giới: xe sau sang làn TRÁI → gọi là VƯỢT XE ✔', -2, 7.6, 0, 'ok', 13, 0.3, 12); k.T('② Từ 2 làn cơ giới cùng chiều trở lên: đi theo quy tắc làn, KHÔNG gọi là "vượt xe" ⚠', -2, 7.6, -26, 'warn', 13, 4, 12); k.T('→ đáp án 1', 24, 10, -12, 'ok', 5, 10, 12);
-  return { cam: [-4, 26, 40, 2, 0, -12], dur: 12, update(t) { follow(t1, [[0, -20, 3.6], [12, 30, 3.6]], t, 0, false); follow(c1, [[0, -50, 3.6], [3, -20, 3.6], [4, -14, -1.6], [8, 14, -1.6], [9, 20, 3.6], [12, 40, 3.6]], t, 0, true); follow(t2, [[0, -20, -24.2], [12, 30, -24.2]], t, 0, false); follow(c2, [[0, -50, -24.2], [3, -20, -24.2], [4, -14, -27.8], [12, 50, -27.8]], t, 0, true); k.upd(t); } }; };
+  return { cam: [-4, 26, 40, 2, 0, -12], dur: 12, update(t) { follow(t1, [[0, -20, 3.6], [12, 30, 3.6]], t, 0, false); follow(c1, [[0, -50, 3.6], [3, -20, 3.6], [4, -14, -1.6], [9.2, 27, -1.6], [10.4, 33, 3.6], [12, 44, 3.6]], t, 0, true); follow(t2, [[0, -20, -24.2], [12, 30, -24.2]], t, 0, false); follow(c2, [[0, -50, -24.2], [3, -20, -24.2], [4, -14, -27.8], [12, 50, -27.8]], t, 0, true); k.upd(t); } }; };
 
 /* 47 */ S[47] = g => { K.ground(g); const k = kit(g); asphalt(g, 0, 0, 110, 8); box(g, 22, 0.14, 8.2, 0x8a8f96, 0, 0.08, 0); box(g, 22, 0.85, 0.35, 0xb9bec6, 0, 0.55, 4.15); box(g, 22, 0.85, 0.35, 0xb9bec6, 0, 0.55, -4.15);
   const hill = sph(g, 8, 0x4f9e43, 18, 0, -7); hill.scale.set(1, 0.9, 1); tree(g, 14, -9); tree(g, 22, -12, 1.2); sign(g, -14, 6.6, 'ban', '', -PI / 2, 3.4);

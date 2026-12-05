@@ -13,7 +13,16 @@ export const S = {};
   return { cam: [-7, 9.5, 20, 0, 1, 2], dur: 12, update(t) { follow(c, [[0, -34, 3.6], [6, 26, 3.6]], t, 0, false); ph.visible = true; c.visible = t < 6.2; tr.visible = t >= 6.2; follow(tr, [[6.2, -50, -3.6], [12, 40, -3.6]], t, 0, false); k.upd(t); } }; };
 
 /* 53 */ S[53] = g => stationsScene(g, { xs: [-30, 0, 30], act: 'over', lead: true, props: [P.bridge, (g2, x) => { asphalt(g2, x, 0, 14, 120); }, P.rail], texts: ['Cầu hẹp có một làn đường: CẤM vượt', 'Nơi đường giao nhau: CẤM vượt', 'Giao cắt cùng mức với đường sắt: CẤM vượt'], final: 'Cả khi gặp xe ưu tiên → đáp án 1', good: -1 });
-function stationsScene(g, spec) { road(g); return stations(g, spec); }
+function stationsScene(g, spec) {
+  const clearBands = [];
+  (spec.props || []).forEach((fn, i) => {
+    const x = spec.xs[i];
+    if (fn === P.rail) clearBands.push([x - 7, x + 7]);
+    else if (typeof fn === 'function' && fn !== P.zebra && fn !== P.bridge && fn !== P.sgn && fn !== P.drain && fn !== P.hydrant && fn !== P.parked && fn !== P.hill) clearBands.push([x - 10, x + 10]);
+  });
+  road(g, clearBands.length ? { clearBands } : {});
+  return stations(g, spec);
+}
 /* 54 */ S[54] = g => stationsScene(g, { xs: [-30, 0, 30], act: 'uturn', props: [P.zebra, P.bridge, P.rail], texts: ['Phần đường người đi bộ qua đường, cầu, đầu cầu: CẤM quay đầu', 'Cầu / gầm cầu vượt / hầm: CẤM quay đầu', 'Giao cắt đường sắt, đường hẹp, dốc, cong khuất, cao tốc, một chiều: CẤM'], final: 'Cả hai ý đều đúng → đáp án 3', good: -1 });
 /* 55 */ S[55] = g => stationsScene(g, { xs: [-30, 0, 30], act: 'uturn', props: [P.zebra, P.bridge, P.rail], texts: ['Phần đường người đi bộ qua đường: CẤM quay đầu', 'Cầu, đầu cầu, đường cao tốc: CẤM quay đầu', 'Giao cắt cùng mức đường sắt, đường hẹp, đường dốc: CẤM'], final: 'Đáp án 1 (ý 2 về "quốc lộ" không đúng)', good: -1 });
 

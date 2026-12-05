@@ -6,7 +6,7 @@ export const seg = (t, a, b) => clamp((t - a) / (b - a));
 export const ss = x => x * x * (3 - 2 * x);
 export const lerp = (a, b, k) => a + (b - a) * k;
 export const M = (c, r = 0.6, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
-const glass = () => M(0x8fc5ea, 0.12, 0.2, { transparent: true, opacity: 0.82 });
+export const glass = () => M(0x8fc5ea, 0.12, 0.2, { transparent: true, opacity: 0.82 });
 const BLACK = () => M(0x16181c, 0.8);
 function sh(o) { o.castShadow = true; o.receiveShadow = true; return o; }
 export function add(g, geo, mat, x = 0, y = 0, z = 0) { const m = sh(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); g.add(m); return m; }
@@ -90,7 +90,7 @@ export function trafficLight(g, x, z, rotY = 0) { const p = new THREE.Group(); p
   p.userData.set = k => L.forEach((s, i) => { s.material.emissiveIntensity = i === k ? 2.2 : 0.04; }); p.userData.set(-1); return p; }
 
 /* ---------- vehicles (face +Z) ---------- */
-function wheel(g, x, y, z, r = 0.36, w = 0.26) { const wl = new THREE.Group(); wl.position.set(x, y, z); g.add(wl); cyl(wl, r, r, w, 0x14161a, 0, 0, 0, 0, PI / 2).material = BLACK(); cyl(wl, r * 0.58, r * 0.58, w + 0.02, 0xbfc5cc, 0, 0, 0, 0, PI / 2).material = M(0xc9ced6, 0.3, 0.8); return wl; }
+export function wheel(g, x, y, z, r = 0.36, w = 0.26) { const wl = new THREE.Group(); wl.position.set(x, y, z); g.add(wl); cyl(wl, r, r, w, 0x14161a, 0, 0, 0, 0, PI / 2).material = BLACK(); cyl(wl, r * 0.58, r * 0.58, w + 0.02, 0xbfc5cc, 0, 0, 0, 0, PI / 2).material = M(0xc9ced6, 0.3, 0.8); return wl; }
 function lamps(g, z, y, w, front = true) { [-1, 1].forEach(s => box(g, 0.34, 0.16, 0.08, 0, s * w, y, z, bas(front ? 0xfff6c2 : 0xb01818))); }
 export function car(color = 0xd23b2f, o = {}) {
   const g = new THREE.Group(); const L = o.len || 4.2;
@@ -180,8 +180,33 @@ export const blink = (arr, t, on) => arr.forEach(b => { b.visible = on && Math.f
 export function ring(g, x, z, r, c = 0x2ee59d, y = 0.06) { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.88, r, 40), bas(c, { transparent: true, opacity: 0.85, side: THREE.DoubleSide })); m.rotation.x = -PI / 2; m.position.set(x, y, z); g.add(m); return m; }
 export function glow(g, w, d, x, z, c = 0x2ee59d, y = 0.05) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), bas(c, { transparent: true, opacity: 0.4 })); m.rotation.x = -PI / 2; m.position.set(x, y, z); g.add(m); return m; }
 
-export function board(g, text, x, y, z, w = 3, h = 1.2, bg = '#fff', fg = '#111', rotY = 0) { const t = tex(512, Math.round(512 * h / w), (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = '#0003'; c.lineWidth = 8; c.strokeRect(4, 4, W - 8, H - 8); c.fillStyle = fg; c.font = 'bold 64px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; const ls = text.split('\n'); ls.forEach((l, i) => c.fillText(l, W / 2, H / 2 + (i - (ls.length - 1) / 2) * 74)); });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = rotY; g.add(m); return m; }
+export function board(g, text, x, y, z, w = 3, h = 1.2, bg = '#fff', fg = '#111', rotY = 0) {
+  const CW = 768, CH = Math.max(128, Math.round(CW * h / Math.max(0.2, w)));
+  const t = tex(CW, CH, (c, W, H) => {
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = Math.max(6, Math.round(Math.min(W, H) * 0.032));
+    c.strokeRect(c.lineWidth / 2 + 2, c.lineWidth / 2 + 2, W - c.lineWidth - 4, H - c.lineWidth - 4);
+    const ls = String(text).split('\n').map(s => s.trim()).filter(Boolean);
+    if (!ls.length) return;
+    const padX = W * 0.08, padY = H * 0.14;
+    const availW = W - padX * 2, availH = H - padY * 2;
+    let fs = Math.min(84, Math.floor(availH / (ls.length * 1.26)));
+    fs = Math.max(18, fs);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    while (fs > 16) {
+      c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
+      const maxW = Math.max(...ls.map(l => c.measureText(l).width));
+      if (maxW <= availW && fs * ls.length * 1.22 <= availH) break;
+      fs -= 2;
+    }
+    c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
+    c.fillStyle = fg;
+    const step = fs * 1.24;
+    ls.forEach((l, i) => c.fillText(l, W / 2, H / 2 + (i - (ls.length - 1) / 2) * step));
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+  m.position.set(x, y, z); m.rotation.y = rotY; g.add(m); return m;
+}
 export function moped(o = {}) {
   const g = new THREE.Group(); const col = o.col || 0x2b78c5;
   wheel(g, 0, 0.3, 0.68, 0.3, 0.1); wheel(g, 0, 0.3, -0.68, 0.3, 0.1);
