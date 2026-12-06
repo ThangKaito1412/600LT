@@ -4,7 +4,8 @@
 <meta name="theme-color" content="#cfc6f2" id="tc">
 <meta name="color-scheme" content="dark light">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Lái xe B 3D">
+<link rel="manifest" href="assets/app/manifest.webmanifest"><link rel="apple-touch-icon" href="assets/app/icon-192.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Lý thuyết 600">
 <title>Ôn thi lái xe B · 600 câu · Mô hình 3D</title>
 <script>try{var t=(JSON.parse(localStorage.getItem('gplx3d_v2'))||{}).set||{};document.documentElement.dataset.th=t.theme==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.th='light'}</script>
 <style>
@@ -19,7 +20,7 @@
   --e1:rgba(255,255,255,.62);--e2:rgba(255,255,255,.26);--e3:rgba(255,255,255,.12);--ca:rgba(255,150,216,.30);--cb:rgba(120,214,255,.24);
   --spot:rgba(255,255,255,.30);
   --sh:0 26px 44px -18px rgba(14,6,48,.62),0 6px 16px -6px rgba(14,6,48,.34);--shh:0 38px 60px -20px rgba(14,6,48,.74),0 14px 34px -10px rgba(196,120,255,.40);
-  --bl:blur(4px) saturate(145%) brightness(.68);--blr:blur(13px) saturate(145%) brightness(.66);
+  --bl:blur(24px) saturate(165%) brightness(.7);--blr:blur(28px) saturate(165%) brightness(.68);
   --ts:0 1px 10px rgba(24,12,64,.55);
   --safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);
   --fs:1;--ez:cubic-bezier(.2,.85,.25,1);--sp:cubic-bezier(.3,1.6,.5,1);
@@ -31,7 +32,7 @@
   --e1:rgba(255,255,255,.98);--e2:rgba(255,255,255,.62);--e3:rgba(255,255,255,.34);--ca:rgba(255,140,205,.34);--cb:rgba(96,206,240,.32);
   --spot:rgba(255,255,255,.62);
   --sh:0 26px 42px -18px rgba(78,52,140,.40),0 6px 16px -7px rgba(78,52,140,.22);--shh:0 38px 58px -20px rgba(78,52,140,.48),0 16px 36px -12px rgba(255,128,196,.46);
-  --bl:blur(4px) saturate(128%) brightness(1.02);--blr:blur(13px) saturate(125%) brightness(1.04);
+  --bl:blur(24px) saturate(160%) brightness(1.05);--blr:blur(28px) saturate(155%) brightness(1.06);
   --ts:0 1px 10px rgba(255,255,255,.65);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -234,7 +235,11 @@ html[data-fx=on] .search:focus-within::after{animation:ang 3.2s linear infinite}
 .stT .sg{display:flex;padding:3px;border-radius:99px;background:rgba(15,17,34,.55);-webkit-backdrop-filter:blur(8px) saturate(170%);backdrop-filter:blur(8px) saturate(170%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.26),inset 1px 2px 1px -1px rgba(255,255,255,.8);transition:transform .4s var(--sp)}
 .stT .sg button{white-space:nowrap;padding:7px 12px;border-radius:99px;font-size:.78rem;font-weight:700;color:#e8ecff;display:flex;gap:6px;align-items:center}
 .stT .sg button.on{background:var(--acg);color:#fff}
-.stT .sp{flex:1}
+.stT .sp{flex:1 1 0;min-width:0}
+.stT .sg{flex:0 1 auto;min-width:0}.stT .sg button{flex:none}.stT .sb{flex:none}
+#stage{container-type:inline-size}
+@container (max-width:400px){.stT{gap:6px;left:8px;right:8px}.stT .sg button .lb{display:none}.stT .sg button{padding:7px 11px}.stT .sb{width:36px;height:36px}}
+@container (max-width:300px){.stT .sb{width:32px;height:32px}.stT .sg button{padding:6px 9px}}
 .stT .sb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(15,17,34,.55);-webkit-backdrop-filter:blur(8px) saturate(170%);backdrop-filter:blur(8px) saturate(170%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.26),inset 1px 2px 1px -1px rgba(255,255,255,.8);transition:transform .4s var(--sp)}
 #stBar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.18);z-index:3}#bar{display:block;height:100%;width:0;background:var(--acg)}
 #sceneUI{position:absolute;left:10px;bottom:14px;z-index:3;display:flex;gap:6px}
@@ -314,17 +319,22 @@ input[type=range]{width:100%;accent-color:#8f7bff}
 .fb.fade{animation:up .5s var(--ez) backwards}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--gl2);border-radius:9px}
 
-/* điện thoại (cảm ứng): bỏ làm mờ và viền cầu vồng, giữ độ trong bằng nền đặc hơn - máy yếu không còn khựng */
+/* điện thoại (cảm ứng): ảnh nền được làm mờ sẵn một lần nên mọi khung nhìn như kính mờ mà không phải làm mờ từng khung (máy yếu không khựng) */
 @media (hover:none),(pointer:coarse){
-  :root{--gl:rgba(44,30,96,.52);--glr:rgba(38,26,86,.72)}
-  :root[data-th=light]{--gl:rgba(255,255,255,.56);--glr:rgba(255,255,255,.78)}
-  .g,.qbox,.bx.g,.pn.g,#toast,#tabs,.qbar,.thmodes,.thmodes-bar,.thsub-bar,.thnext-btn,.rules .pill,.ph .btn,.ph .ib,.ph .sub,.sec h2,.sec>.small,.sec>button,#screen>p.small,.clsv>p.small,.stT .sg,.stT .sb,.hintc{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  :root{--gl:rgba(44,30,96,.40);--glr:rgba(38,26,86,.62)}
+  :root[data-th=light]{--gl:rgba(255,255,255,.42);--glr:rgba(255,255,255,.66)}
+  #bg::before{inset:-40px;filter:blur(24px) saturate(160%)}
+  .g,.qbox,#toast,#tabs,.qbar,.thmodes,.thmodes-bar,.thsub-bar,.thnext-btn,.rules .pill,.ph .btn,.ph .ib,.ph .sub,.sec h2,.sec>.small,.sec>button,#screen>p.small,.clsv>p.small,.stT .sg,.stT .sb,.hintc{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
   #tabs,.qbar{--glr:rgba(38,26,86,.92);transition:none}
   :root[data-th=light] #tabs,:root[data-th=light] .qbar{--glr:rgba(255,255,255,.93)}
   .g::after{padding:1px;background:var(--st);opacity:.9}
   .g{box-shadow:inset 0 0 0 1px var(--e3),0 8px 18px -12px rgba(14,6,48,.5)}
   .btn::after{display:none}
   #tabs button{transition:none}
+  /* hộp thoại / ngăn kéo nằm trên nội dung (không phải trên ảnh nền) nên phải làm mờ thật và đục hơn, không nhìn xuyên được chữ phía sau */
+  #mbx,#dpn{--gl:rgba(40,27,90,.86);-webkit-backdrop-filter:var(--blr)!important;backdrop-filter:var(--blr)!important}
+  :root[data-th=light] #mbx,:root[data-th=light] #dpn{--gl:rgba(255,255,255,.86)}
+  #modal .bk,#drawer .sc2{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 }
 /* tài khoản học viên */
 .acct{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:16px;margin:12px 0}
@@ -359,6 +369,32 @@ input[type=range]{width:100%;accent-color:#8f7bff}
 @media (min-width:960px) and (min-aspect-ratio:4/5){.qv.nostage{grid-template-columns:minmax(0,760px);justify-content:center}.qv.nostage .qcol{grid-column:1}.qv.nostage .qbar{grid-column:1}}
 .nx{padding:18px;margin-top:14px}
 @media (max-width:959px){.hero{padding:18px!important;gap:10px!important}}
+
+/* Cá nhân: thẻ hồ sơ, danh sách cài đặt, biểu mẫu mật khẩu */
+.hoso{display:flex;align-items:center;gap:14px;padding:18px;margin-bottom:12px}
+.hoso .sp{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hoso b{font-size:1.08rem}.hoso small{color:var(--mut);font-size:.82rem}.hoso .hs-tt{color:var(--faint)}
+.hs-anh{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:1.4rem;color:#fff;background:linear-gradient(135deg,var(--ac),#7c5cff)}
+.hoso.dn{flex-direction:column;align-items:stretch;gap:12px}
+.hs-dau{display:flex;flex-direction:column;gap:3px}
+.hoso.dn label,.pwf label{display:flex;flex-direction:column;gap:6px;font-size:.84rem;color:var(--mut)}
+.hoso.dn input,.pwf input:not([type=checkbox]){width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;border:1px solid var(--st);background:var(--gl2);color:var(--tx);font:inherit;font-size:1rem}
+.hoso.dn input:focus,.pwf input:focus{outline:2px solid var(--ac);outline-offset:1px}
+.hoso.dn .btn{width:100%;justify-content:center}
+.pwf{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.pwf small{color:var(--faint);font-size:.76rem}
+.pwf .pwf-hien{flex-direction:row;align-items:center;gap:8px;cursor:pointer}
+.pwf .row{gap:10px;margin-top:4px}.pwf .row .btn{flex:1;justify-content:center}
+.mlist{padding:4px 0;margin-bottom:12px;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;background:none;border:0;color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.mrow+.mrow{border-top:1px solid var(--st)}
+.mrow .sp{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mrow b{font-weight:600;font-size:.95rem}.mrow small{color:var(--mut);font-size:.8rem}
+.mrow .qi{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--gl2)}
+.mrow .qi svg{width:18px;height:18px}
+.mrow>svg{width:16px;height:16px;opacity:.5}
+.mrow:active{background:var(--gl2)}
+.cai-b{margin:8px 0 0 18px;display:flex;flex-direction:column;gap:8px;line-height:1.5}
 /* ===== Lý thuyết 3D ===== */
 .thbanner{flex-direction:row!important;align-items:center;gap:14px!important;padding:16px 18px!important;margin-top:4px}
 .thbanner .ti{flex:none;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:#fff}

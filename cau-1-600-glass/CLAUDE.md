@@ -39,7 +39,11 @@ Bản đang chạy (artifact claude.ai): https://claude.ai/artifact/N6VN2UTjc1Mw
 - Nút bật/tắt 3D ngay khi học (`data-act="t3d"`).
 - Thi thử KHÔNG có 3D, không hiện đáp án; chỉ khi "Xem lại câu sai" mới có 3D + giải thích.
 - Gợi ý/mẹo/giải thích chỉ hiện sau khi chọn đáp án.
-- Giao diện kính lỏng trong suốt (30/11/2026, theo 3 ảnh mẫu người dùng gửi): blur chỉ 4px (khung đọc nhiều chữ 13px), viền dày ánh cầu vồng, ảnh nền tĩnh nhìn xuyên qua kính; hover từng nút và khung; hiệu ứng vuốt và chuyển màn hình; có sáng/tối. Không quay lại kiểu kính mờ đục blur 30px trở lên.
+- Giao diện kính (05/12/2026, người dùng đổi ý so với 30/11): **kính mờ** – nền phía sau phải bị làm mờ, không nhìn xuyên thấy chi tiết (`--bl` 24px, `--blr` 28px, nền khung vẫn trong vừa phải, không đục hẳn). Điện thoại: làm mờ sẵn ảnh nền `#bg::before` (filter) thay vì backdrop-filter từng khung để cuộn mượt. Viền ánh cầu vồng, hover, vuốt, sáng/tối giữ nguyên.
+- Hộp thoại/ngăn kéo (`#mbx`, `#dpn`) trên điện thoại vẫn dùng blur THẬT + nền đục .86 (nếu không sẽ nhìn xuyên thấy chữ phía sau).
+- Nút Back (05/12/2026): mỗi lớp phủ (hộp thoại, ngăn kéo, phóng to sân khấu `#fs`, xem ảnh phóng to) đẩy một mục lịch sử qua `ovOpen(close)`; Back đóng lớp trên cùng thay vì rời trang; tự đóng thì gọi `ovDone(close)` (chỉ `history.back()` khi URL và `state.ov` chưa đổi). Vào thẳng bằng `#c123`/đường dẫn sâu: `replaceState` trang chủ rồi `pushState` trang đích nên Back về trang chủ của app.
+- Trang Cá nhân: hồ sơ đăng nhập (`sync.js` thẻ `.g.hoso`), đổi mật khẩu dạng `.pwf`, danh sách `mlist` (Cài app, Đổi mật khẩu, Đăng xuất…). PWA: `assets/app/` (manifest + icon; `tools\CapNhatLyThuyet.ps1` bên ThayChauDayLai chép cả thư mục này).
+- Gộp từ `D:\600LT` (06/12/2026, người dùng tự làm trên AI Studio từ gốc commit `66e3d6e`): tab **Lý thuyết** (`src/theory3d.js` 11 chuyên đề 3D + câu ôn nhanh, màn `theory`/`theory1`, tiến độ ở `DB.theory`), biển báo thật `src/realsign.js`, sửa nhiều cảnh (`sc_*`, `env_o`, `kit`, `themes`), nhóm **"Câu hay sai"** (`FREQ_WRONG` trong `subsets.js`, 174 câu) thay ô "Câu chưa học". Ảnh `assets/cam-nho-lon-v2.png` được tải ngoài nên phải đi kèm bản web (script chép đã thêm ảnh trong `assets/`). Kho 600LT lưu LF, kho này CRLF.
 
 ## 6. Quy tắc/phản hồi của người dùng cần giữ
 - Cảnh 3D phải bám sát ảnh câu hỏi (góc nhìn, số làn, số xe, vị trí). Góc nhìn thứ nhất phải thấy xe của mình. Mũi tên chỉ hướng đỏ không đè nhau.

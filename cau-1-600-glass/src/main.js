@@ -12,6 +12,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const IC = {
   home: 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  lock: 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9',
   book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z M20 17v4H6.5A2.5 2.5 0 0 1 4 18.5',
   exam: 'M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2 M9 14l2 2 4-4',
   mark: 'M6 3h12v18l-6-4-6 4z', user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
@@ -195,7 +196,7 @@ function syncTheoryNextBtn() {
   btn.classList.toggle('ready', theoryDone);
 }
 function renderTheorySeg(topic) {
-  stage.querySelector('#stSeg').innerHTML = `<button class="on" style="pointer-events:none">${ic('cube')}Bài ${topic.no} · 3D</button>`;
+  stage.querySelector('#stSeg').innerHTML = `<button class="on" style="pointer-events:none">${ic('cube')}<span class="lb">Bài ${topic.no} · </span>3D</button>`;
 }
 function setStageTheory(topic, modeId, subId = '') {
   const on = !!DB.set.show3d;
@@ -320,7 +321,7 @@ function setStage(mode) {
   stageOn = m === '3d' && !wait;
   const nb = stage.querySelector('#thNextStep'); if (nb) { nb.style.display = 'none'; nb.classList.remove('ready'); }
   const seg = stage.querySelector('#stSeg');
-  seg.innerHTML = allow3d() && hasImg(q) ? `<button data-act="stm" data-m="img" class="${m === 'img' ? 'on' : ''}">${ic('img')}Ảnh đề</button><button data-act="stm" data-m="3d" class="${m === '3d' ? 'on' : ''}">${ic('cube')}3D</button>` : m === 'img' ? `<button class="on" style="pointer-events:none">${ic('img')}Ảnh đề</button>` : `<button class="on" style="pointer-events:none">${ic('cube')}Mô hình 3D</button>`;
+  seg.innerHTML = allow3d() && hasImg(q) ? `<button data-act="stm" data-m="img" class="${m === 'img' ? 'on' : ''}">${ic('img')}<span class="lb">Ảnh đề</span></button><button data-act="stm" data-m="3d" class="${m === '3d' ? 'on' : ''}">${ic('cube')}3D</button>` : m === 'img' ? `<button class="on" style="pointer-events:none">${ic('img')}<span class="lb">Ảnh đề</span></button>` : `<button class="on" style="pointer-events:none">${ic('cube')}<span class="lb">Mô hình </span>3D</button>`;
   const hc = stage.querySelector('#hintc'); hc.style.display = m === '3d' ? '' : 'none'; hc.style.animation = 'none'; void hc.offsetWidth; hc.style.animation = '';
   const qv = $('.qv'); if (qv) qv.classList.toggle('nostage', m === 'off');
 }
@@ -421,6 +422,19 @@ const fx = initFx({ motion: motionOn, swipe: () => {
 const ORDER = ['home', 'theory', 'theory1', 'learn', 'cat', 'exams', 'notebook', 'me', 'cls', 'result', 'q'];
 let lastKey = null, lastV = null, lastQ = null;
 
+/* ================= cài ứng dụng lên máy (màn hình chính) ================= */
+let bip = null;
+const daCai = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const laIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; if (R && R.v === 'me') render(); });
+addEventListener('appinstalled', () => { bip = null; toast('Đã cài ứng dụng'); if (R && R.v === 'me') render(); });
+const caiDuoc = () => !daCai();
+function caiApp() {
+  if (bip) { bip.prompt(); bip.userChoice.finally(() => { bip = null; if (R.v === 'me') render(); }); return; }
+  if (laIos()) return modal(`<h3>Cài lên iPhone / iPad</h3><ol class="cai-b"><li>Mở trang này bằng <b>Safari</b></li><li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên)</li><li>Chọn <b>Thêm vào MH chính</b> rồi bấm <b>Thêm</b></li></ol><div class="row" style="margin-top:14px"><button class="btn pri sp" data-act="mclose">Đã hiểu</button></div>`);
+  modal(`<h3>Cài lên máy</h3><ol class="cai-b"><li>Mở trang này bằng <b>Chrome</b></li><li>Bấm nút menu <b>⋮</b> ở góc trên</li><li>Chọn <b>Thêm vào màn hình chính</b> (hoặc <b>Cài đặt ứng dụng</b>)</li></ol><div class="row" style="margin-top:14px"><button class="btn pri sp" data-act="mclose">Đã hiểu</button></div>`);
+}
+
 /* ================= điều hướng ================= */
 const TABS = [['home', 'home', 'Trang chủ'], ['theory', 'cube', 'Lý thuyết'], ['learn', 'book', 'Ôn tập'], ['exams', 'exam', 'Thi thử'], ['notebook', 'mark', 'Sổ tay'], ['me', 'user', 'Cá nhân']];
 const inExam = () => S.mode === 'exam' && S.exam && !S.exam.done && R.v === 'q';
@@ -429,12 +443,27 @@ function guard(fn) {
   modal(`<h3>Thoát bài thi?</h3><p class="muted">Bài đang làm sẽ không được chấm. Bạn có thể nộp bài ngay để xem điểm.</p><div class="row wrap" style="margin-top:18px"><button class="btn sp" data-act="mclose">Tiếp tục thi</button><button class="btn dng sp" data-act="exitexam">Thoát</button></div><button class="btn pri" style="width:100%;margin-top:10px" data-act="submit">Nộp bài & xem điểm</button>`);
   window.__after = fn;
 }
+/* Nút Back (điện thoại / trình duyệt): đóng lớp phủ trên cùng thay vì rời màn hình đang học.
+   Mỗi lớp mở thêm một bước lịch sử; lớp tự đóng (nút ✕, bấm ra ngoài) thì lùi lại bước đó. */
+const OV = []; let ovSkip = 0, ovId = 0;
+function ovOpen(close) {
+  if (OV.some(o => o.close === close)) return;
+  const id = ++ovId; OV.push({ id, close });
+  history.pushState({ ...(history.state || {}), ov: id }, '', location.href);
+}
+function ovDone(close) {
+  const i = OV.findIndex(o => o.close === close); if (i < 0) return;
+  const { id } = OV.splice(i, 1)[0], url = location.href;
+  setTimeout(() => { if (location.href === url && history.state && history.state.ov === id) { ovSkip++; history.back(); } }, 0);
+}
 function nav(v, p = {}, replace = false) {
   R = { v, p }; const url = v === 'q' ? '#/q' : '#/' + v;
   if (replace) history.replaceState({ v, p }, '', url); else history.pushState({ v, p }, '', url);
   render();
 }
 window.addEventListener('popstate', e => {
+  if (ovSkip) { ovSkip--; return; }
+  if (OV.length) { OV.pop().close(); return; }
   const st = e.state || { v: 'home', p: {} };
   if (inExam() && st.v !== 'q') { history.pushState({ v: 'q', p: {} }, '', '#/q'); return guard(() => nav(st.v, st.p, true)); }
   if (st.v === 'q' && !S.list.length) return nav('home', {}, true);
@@ -781,11 +810,18 @@ function notebook() {
 function me() {
   const s = stats(), BN = bankN(); const th = DB.set.theme; const fsv = DB.set.fs;
   const seg = (a, items, v) => `<div class="seg g">${items.map(x => `<button class="${String(v) === String(x[0]) ? 'on' : ''}" data-act="${a}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
-  return `${head('Cá nhân', 'Thống kê học tập và cài đặt')}${sync.card()}
+  const dong = (act, icn, t, p = '') => `<button class="mrow" data-act="${act}"><span class="qi">${ic(icn)}</span><span class="sp"><b>${t}</b>${p ? `<small>${p}</small>` : ''}</span>${ic('r')}</button>`;
+  const hang = `Hạng ${clsCode()} · bộ ${bankName()} câu`;
+  const tk = sync.tk && sync.tk();
+  return `${head('Cá nhân', '')}${sync.card()}
+  <div class="g mlist">
+    ${dong('clsedit', 'wheel', 'Hạng bằng đang ôn', hang + ' · ' + REG[DB.set.reg])}
+    ${caiDuoc() ? dong('install', 'dl', 'Cài ứng dụng lên máy', 'Mở nhanh từ màn hình chính, không cần trình duyệt') : ''}
+    ${tk ? dong('hvpass', 'lock', 'Đổi mật khẩu') + dong('hvlogout', 'out', 'Đăng xuất') : ''}
+  </div>
   <div class="bento"><div class="g tile s2" style="align-items:center;text-align:center">${ring(pc(s.ok, BN), 96, 10, Math.round(pc(s.ok, BN) * 100) + '%')}<h3>Đã thuộc</h3><p>${s.ok}/${BN} câu</p></div>
   <div class="g tile s2"><div class="big">${s.acc}%</div><h3>Tỉ lệ đúng</h3><p>${s.tot} lượt làm bài</p></div>
   <div class="g tile s2"><div class="big">${DB.hist.length}</div><h3>Bài thi thử</h3><p>${DB.hist.filter(h => h.pass).length} lần đạt</p></div></div>
-  <div class="sec"><h2>Hạng bằng đang ôn</h2></div><button class="g li" data-act="clsedit"><div class="no">${clsCode()}</div><div class="sp"><b>Hạng ${clsCode()} · bộ ${bankName()} câu</b><div class="small muted">${REG[DB.set.reg]} · ${rule().count} câu / ${rule().min} phút / đạt ≥${rule().pass}</div></div>${ic('r')}</button>
   <div class="sec"><h2>Theo nhóm</h2></div><div class="g" style="padding:6px 16px">${Object.keys(CAT).map(c => { const x = catStat(+c); return `<div class="tg"><div style="width:100%"><div class="row"><b style="font-size:.92rem">${CAT[c].n}</b><span class="sp"></span><span class="small muted">${x.ok}/${x.n}</span></div><div class="bar" style="margin-top:8px"><i style="width:${pc(x.ok, x.n) * 100}%"></i></div></div></div>`; }).join('')}</div>
   <div class="sec"><h2>Giao diện</h2></div><div class="g" style="padding:6px 16px">
    <div class="tg"><span>Chủ đề</span>${seg('stheme', [['auto', 'Tự động'], ['dark', 'Tối'], ['light', 'Sáng']], th)}</div>
@@ -844,11 +880,13 @@ function drawer() {
   const ex = S.mode === 'exam'; const ct = S.list.map((i, p) => { let c = ''; if (ex) c = S.picks[i] != null ? 'sel' : ''; else if (S.mode === 'review') c = 'bad'; else c = stOf(i); return `<button class="gc ${c} ${p === S.pos ? 'cur' : ''}" data-act="jump" data-pos="${p}">${soCau(i, p)}${isCrit(QS[i]) ? '<span class="dt"></span>' : ''}${DB.saved[QS[i].n] ? '<span class="st">★</span>' : ''}</button>`; }).join('');
   const leg = ex ? `<span><i style="background:rgba(130,120,255,.8)"></i>Đã trả lời</span><span><i style="background:var(--gl2)"></i>Chưa trả lời</span><span><i style="background:#ff5d78"></i>Điểm liệt</span>` : `<span><i style="background:#34d399"></i>Đúng</span><span><i style="background:#ff6b81"></i>Sai</span><span><i style="background:var(--gl2)"></i>Chưa làm</span><span><i style="background:#ff5d78"></i>Điểm liệt</span>`;
   $('#dpn').innerHTML = `<div class="row"><h3 style="font-size:1.1rem" class="sp">Danh sách câu hỏi</h3><button class="ib" data-act="dclose">${ic('x')}</button></div><div class="legend">${leg}</div><div class="gridq">${ct}</div>${ex ? `<button class="btn ok" data-act="submit">${ic('ck')}Nộp bài</button>` : ''}`;
-  $('#drawer').classList.add('on'); const c = $('#dpn .cur'); if (c) c.scrollIntoView({ block: 'center' });
+  $('#drawer').classList.add('on'); ovOpen(dongDrawer); const c = $('#dpn .cur'); if (c) c.scrollIntoView({ block: 'center' });
 }
+function dongDrawer() { $('#drawer').classList.remove('on'); ovDone(dongDrawer); }
 function gopos(p) { if (p < 0 || p >= S.list.length) return; S.pos = p; S.idx = S.list[p]; S.stm = 'img'; renderQ(); }
-function modal(html) { $('#mbx').innerHTML = html; $('#modal').classList.add('on'); }
-const mclose = () => $('#modal').classList.remove('on');
+function dongModal() { $('#modal').classList.remove('on'); ovDone(dongModal); }
+function modal(html) { $('#mbx').innerHTML = html; $('#modal').classList.add('on'); ovOpen(dongModal); }
+const mclose = () => dongModal();
 let tt = 0; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2200); }
 function doPick(i) {
   const q = q0(); if (S.mode === 'review') return;
@@ -965,7 +1003,7 @@ const A = {
   mcat: d => { const c = +d.c; cs.cats = cs.cats.includes(c) ? cs.cats.filter(x => x !== c) : [...cs.cats, c]; if (!cs.cats.length) cs.cats = [c]; mkModal(); },
   mcrit: () => { cs.crit = !cs.crit; mkModal(); }, mnew: () => { cs.newOnly = !cs.newOnly; mkModal(); },
   mgo: () => { mclose(); startCustom({ count: cs.count, cats: cs.cats, crit: cs.crit, newOnly: cs.newOnly }); },
-  mclose: () => mclose(), dclose: () => $('#drawer').classList.remove('on'),
+  mclose: () => mclose(), dclose: () => dongDrawer(),
   qback: () => guard(() => { clearInterval(tmr); const b = S.back || 'home'; nav(b, b === 'result' ? {} : (S.backP || {}), true); }),
   exitexam: () => { mclose(); clearInterval(tmr); S.exam.done = true; const f = window.__after; window.__after = null; f && f(); },
   grid: () => drawer(),
@@ -982,11 +1020,13 @@ const A = {
   again: () => { const id = S.exam && S.exam.id; if (typeof id === 'number') startExam(setDef(id)); else startRandom(); },
   rtry: () => retryData(),
   hvlogout: () => sync.logout(),
-  hvpass: () => modal(`<h3>Đổi mật khẩu</h3><form id="hvpassform" class="acct" style="padding:0;flex-direction:column;align-items:stretch" autocomplete="on">
-    <input name="cu" type="password" placeholder="Mật khẩu hiện tại" autocomplete="current-password" required>
-    <input name="moi" type="password" placeholder="Mật khẩu mới (ít nhất 8 ký tự, có chữ và số)" autocomplete="new-password" minlength="8" required>
-    <input name="lai" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" required>
-    <div class="row" style="margin-top:8px"><button type="button" class="btn sp" data-act="mclose">Hủy</button><button class="btn pri sp" type="submit">Lưu</button></div></form>`),
+  hvpass: () => modal(`<h3>Đổi mật khẩu</h3><form id="hvpassform" class="pwf" autocomplete="on">
+    <label><span>Mật khẩu hiện tại</span><input name="cu" type="password" autocomplete="current-password" required></label>
+    <label><span>Mật khẩu mới</span><input name="moi" type="password" autocomplete="new-password" minlength="8" required><small>Ít nhất 8 ký tự, có cả chữ và số</small></label>
+    <label><span>Nhập lại mật khẩu mới</span><input name="lai" type="password" autocomplete="new-password" required></label>
+    <label class="pwf-hien"><input type="checkbox" data-hienmk> Hiện mật khẩu</label>
+    <div class="row"><button type="button" class="btn sp" data-act="mclose">Hủy</button><button class="btn pri sp" type="submit">Lưu</button></div></form>`),
+  install: () => caiApp(),
   stm: d => { S.stm = d.m; setStage(d.m); },
   stheme: d => { DB.set.theme = d.v; save(); applyTheme(); render(); },
   sfs: d => { DB.set.fs = +d.v; save(); applyTheme(); render(); },
@@ -1003,7 +1043,7 @@ const A = {
   reset2: () => { const s = DB.set; for (const k of Object.keys(DB)) delete DB[k]; Object.assign(DB, { ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, set: s, last: 0, theory: {} }); save(); mclose(); toast('Đã xóa tiến độ'); render(); }
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) f(el.dataset, el); });
-document.addEventListener('change', e => { if (e.target.id === 'imp') { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const o = JSON.parse(t); Object.assign(DB, o); save(); toast('Đã khôi phục'); render(); } catch (x) { toast('Tệp không hợp lệ'); } }); } });
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-hienmk]')) { e.target.closest('form').querySelectorAll('input[name]').forEach(i => { i.type = e.target.checked ? 'text' : 'password'; }); return; } if (e.target.id === 'imp') { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const o = JSON.parse(t); Object.assign(DB, o); save(); toast('Đã khôi phục'); render(); } catch (x) { toast('Tệp không hợp lệ'); } }); } });
 document.addEventListener('submit', e => {
   if (e.target.id === 'hvpassform') {
     e.preventDefault(); const f = e.target, b = f.querySelector('[type=submit]');
@@ -1033,7 +1073,13 @@ document.addEventListener('keydown', e => {
 stage.querySelector('#pp').onclick = () => { playing = !playing; setPP(); };
 stage.querySelector('#rp').onclick = () => window.__replay();
 stage.querySelector('#rc').onclick = () => setCam();
-stage.querySelector('#fs').onclick = () => { stage.classList.toggle('max'); stage.querySelector('#fs').innerHTML = ic(stage.classList.contains('max') ? 'x' : 'full'); setTimeout(resize, 30); };
+function datMax(on) {
+  if (stage.classList.contains('max') === on) return;
+  stage.classList.toggle('max', on); stage.querySelector('#fs').innerHTML = ic(on ? 'x' : 'full'); setTimeout(resize, 30);
+  if (on) ovOpen(boMax); else ovDone(boMax);
+}
+function boMax() { datMax(false); }
+stage.querySelector('#fs').onclick = () => datMax(!stage.classList.contains('max'));
 new ResizeObserver(resize).observe(stage);
 
 /* ================= giao diện: chủ đề ================= */
@@ -1046,10 +1092,14 @@ function applyTheme() {
 matchMedia('(prefers-color-scheme: light)').addEventListener && matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (DB.set.theme === 'auto') applyTheme(); });
 rmq.addEventListener && rmq.addEventListener('change', () => applyTheme());
 applyTheme();
-sync = initSync({ db: () => DB, persist, toast, rerender: () => { if (R.v !== 'q') render(); else chrome(); } });
+sync = initSync({ db: () => DB, persist, toast, rerender: () => { DB.theory = DB.theory || {}; if (R.v !== 'q') render(); else chrome(); } });
 const m = /^#c(\d+)$/.exec(location.hash);
-if (m && byN.has(+m[1])) { S = { mode: 'study', list: LISTS.all.f(), pos: byN.get(+m[1]), idx: byN.get(+m[1]), title: 'Tất cả câu hỏi', back: 'home', backP: {}, picks: {}, redo: {}, exam: null, result: null, stm: 'img' }; history.replaceState({ v: 'q', p: {} }, '', '#/q'); R = { v: 'q', p: {} }; if (!DB.set.cls) DB.set.cls = 'B'; }
-else { const v = (/^#\/(\w+)/.exec(location.hash) || [])[1]; R = { v: ['home', 'theory', 'learn', 'exams', 'notebook', 'me'].includes(v) ? v : 'home', p: {} }; history.replaceState({ v: R.v, p: R.p }, '', '#/' + R.v); }
+if (m && byN.has(+m[1])) { S = { mode: 'study', list: LISTS.all.f(), pos: byN.get(+m[1]), idx: byN.get(+m[1]), title: 'Tất cả câu hỏi', back: 'home', backP: {}, picks: {}, redo: {}, exam: null, result: null, stm: 'img' }; history.replaceState({ v: 'home', p: {} }, '', '#/home'); history.pushState({ v: 'q', p: {} }, '', '#/q'); R = { v: 'q', p: {} }; if (!DB.set.cls) DB.set.cls = 'B'; }
+else {
+  const v = (/^#\/(\w+)/.exec(location.hash) || [])[1]; R = { v: ['home', 'theory', 'learn', 'exams', 'notebook', 'me'].includes(v) ? v : 'home', p: {} };
+  history.replaceState({ v: 'home', p: {} }, '', '#/home');
+  if (R.v !== 'home') history.pushState({ v: R.v, p: R.p }, '', '#/' + R.v);
+}
 render();
 
 /* ---------- image zoom viewer ---------- */
@@ -1058,10 +1108,11 @@ render();
   const apply = () => { im.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`; };
   function fit() { const W = innerWidth, Hh = innerHeight, w = im.naturalWidth || 1, h = im.naturalHeight || 1; base = Math.min(W * 0.96 / w, Hh * 0.8 / h); im.style.width = w + 'px'; im.style.height = h + 'px'; sc = base; tx = (W - w * sc) / 2 - W / 2; ty = (Hh - h * sc) / 2 - Hh / 2; im.style.left = '50%'; im.style.top = '50%'; apply(); }
   function zoomAt(f, cx, cy) { const ns = Math.max(base * 0.8, Math.min(base * 8, sc * f)); const k = ns / sc; const ox = cx - innerWidth / 2, oy = cy - innerHeight / 2; tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k; sc = ns; apply(); }
-  const openSrc = s => { if (!s) return; im.onload = fit; im.src = s; z.style.display = 'block'; if (im.complete) fit(); };
+  const close = () => { z.style.display = 'none'; ovDone(close); };
+  const openSrc = s => { if (!s) return; im.onload = fit; im.src = s; z.style.display = 'block'; ovOpen(close); if (im.complete) fit(); };
   window.__openZoom = openSrc;
   const open = () => openSrc(stage.querySelector('#qimg').src);
-  stage.querySelector('#qimg').onclick = open; $('#zx').onclick = () => { z.style.display = 'none'; };
+  stage.querySelector('#qimg').onclick = open; $('#zx').onclick = close;
   $('#zp').onclick = () => zoomAt(1.5, innerWidth / 2, innerHeight / 2); $('#zm').onclick = () => zoomAt(1 / 1.5, innerWidth / 2, innerHeight / 2); $('#zr').onclick = fit;
   z.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
   z.addEventListener('pointerdown', e => { if (e.target.closest('#zbar')) return; z.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const a = [...P.values()]; d0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); s0 = sc; } const now = Date.now(); if (P.size === 1 && now - lastTap < 300) { if (sc > base * 1.3) fit(); else zoomAt(3, e.clientX, e.clientY); } lastTap = now; });

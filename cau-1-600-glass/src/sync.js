@@ -8,7 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 
 /* gộp tiến độ trên máy với tiến độ trên máy chủ: không mất câu đã làm ở bên nào */
 function merge(a, b) {
-  const o = { ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, rounds: {}, last: a.last || b.last || 0, owner: a.owner || b.owner };
+  const o = { ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, rounds: {}, theory: {}, last: a.last || b.last || 0, owner: a.owner || b.owner };
   for (const src of [b, a]) {
     for (const [k, v] of Object.entries(src.ans || {})) if (!o.ans[k] || (v.t || 0) > (o.ans[k].t || 0)) o.ans[k] = v;
     for (const [k, v] of Object.entries(src.wrong || {})) o.wrong[k] = Math.max(o.wrong[k] || 0, v);
@@ -17,11 +17,12 @@ function merge(a, b) {
     for (const [k, v] of Object.entries(src.days || {})) o.days[k] = Math.max(o.days[k] || 0, v);
     for (const [k, v] of Object.entries(src.rounds || {})) o.rounds[k] = Math.max(o.rounds[k] || 0, v);
     for (const h of src.hist || []) if (!o.hist.some(x => x.ts === h.ts)) o.hist.push(h);
+    for (const [k, v] of Object.entries(src.theory || {})) { const c = o.theory[k] || {}; o.theory[k] = Object.assign({}, c, v, { quiz: Object.assign({}, c.quiz, v && v.quiz) }); }
   }
   o.hist.sort((x, y) => y.ts - x.ts); o.hist = o.hist.slice(0, 40);
   return o;
 }
-const EMPTY = () => ({ ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, rounds: {}, last: 0 });
+const EMPTY = () => ({ ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, rounds: {}, theory: {}, last: 0 });
 
 export function initSync({ db, persist, rerender, toast }) {
   let tk = ON ? read() : null, timer = 0, dirty = false, state = '';
@@ -78,13 +79,18 @@ export function initSync({ db, persist, rerender, toast }) {
   return {
     changed() { if (!tk) return; dirty = true; clearTimeout(timer); timer = setTimeout(push, 2500); },
     login, logout, changePass,
+    tk: () => tk,
     /* thẻ tài khoản hiện ở mục Cá nhân (và Trang chủ khi chưa đăng nhập) */
     card() {
       if (!ON) return '';
-      if (tk) return `<div class="g acct"><div class="sp"><b>${esc(tk.ten)}</b><div class="small muted">Tài khoản ${esc(tk.ma)} · ${state || 'Tiến độ được gửi về trung tâm'}</div></div><button class="btn sm" data-act="hvpass">Đổi mật khẩu</button><button class="btn sm" data-act="hvlogout">Đăng xuất</button></div>`;
-      return `<form class="g acct" id="hvform" autocomplete="on"><div class="sp"><b>Đăng nhập học viên</b><div class="small muted">Dùng tài khoản trung tâm cấp để thầy cô theo dõi tiến độ của bạn</div></div>
-        <input name="username" placeholder="Tên đăng nhập" autocapitalize="none" spellcheck="false" autocomplete="username" required><input name="password" type="password" placeholder="Mật khẩu" autocomplete="current-password" required>
-        <button class="btn pri sm" type="submit">Đăng nhập</button></form>`;
+      if (tk) {
+        const chu = (String(tk.ten).trim().split(/\s+/).pop() || '?').charAt(0).toUpperCase();
+        return `<div class="g hoso"><div class="hs-anh">${esc(chu)}</div><div class="sp"><b>${esc(tk.ten)}</b><small>Tài khoản ${esc(tk.ma)}</small><small class="hs-tt">${esc(state || 'Tiến độ được gửi về trung tâm')}</small></div></div>`;
+      }
+      return `<form class="g hoso dn" id="hvform" autocomplete="on"><div class="hs-dau"><b>Đăng nhập học viên</b><small>Dùng tài khoản trung tâm cấp để thầy theo dõi tiến độ</small></div>
+        <label><span>Tên đăng nhập</span><input name="username" autocapitalize="none" spellcheck="false" autocomplete="username" required></label>
+        <label><span>Mật khẩu</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn pri" type="submit">Đăng nhập</button></form>`;
     }
   };
 }
