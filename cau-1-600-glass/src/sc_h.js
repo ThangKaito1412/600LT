@@ -21,10 +21,41 @@ const lines = (k, arr) => arr.forEach(a => k.T(...a));
 /* 76 */ S[76] = g => { road(g); const k = kit(g); const m = moto({ pillion: true, helmet: 0x2a9d4a }); g.add(m); const A = ['✔ Đội mũ bảo hiểm đạt chuẩn, cài quai đúng quy cách (cả người ngồi sau)', '✘ Dùng ô (dù)', '✘ Dùng điện thoại', '✘ Dùng thiết bị âm thanh'];
   A.forEach((s, i) => k.T(s, 0, 6.6, 3.6, i ? 'no' : 'ok', 11, 0.3 + i * 3, 3.3 + i * 3)); k.T('→ đáp án 1', 12, 9, 0, 'ok', 5, 9.5, 12.5);
   return { cam: [-6, 10, 22, 0, 1, 3], zf: 0.7, dur: 12.5, update(t) { R(m, 0, 12.5, -11, 11, 3.6, t); k.upd(t); } }; };
-/* 77 */ S[77] = g => { const w = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), M(0x2d6ea8, 0.2, 0.1)); w.rotation.x = -PI / 2; w.position.set(36, 0.02, 0); g.add(w); K.ground(g); asphalt(g, -22, 0, 52, 8); box(g, 18, 0.5, 8, 0x8a8f96, 14, 0.3, 0); box(g, 18, 0.1, 8, 0x555c66, 14, 0.58, 0); box(g, 0.2, 1.2, 8, 0x888, 5.2, 1.0, 0); const k = kit(g);
-  const c = car(0x3b82f6), tk = truck('box', 0xd9622b), mo = moto(), p = person(0x2a7bd0), bk = bike(); g.add(c, tk, mo, p, bk);
-  lines(k, [['Phà đến bến: phương tiện cơ giới, máy thi công xuống TRƯỚC', -10, 6, 0, 'info', 11, 0.3, 6.5], ['Sau đó mới đến xe thô sơ và người đi bộ', -10, 6, 0, 'ok', 11, 6.7, 12], ['→ đáp án 2', 0, 9, 0, 'ok', 4, 9.5, 12]]);
-  return { cam: [-4, 14, 26, 0, 0, 0], zf: 0.75, dur: 12, update(t) { follow(tk, [[0, 8.5, 0], [3.5, -14, 0], [5.5, -30, 0]], t, 0, false); follow(c, [[0, 16.0, 1.8], [1.6, 16.0, 1.8], [4.8, -10, 1.8], [6.8, -24, 1.8]], t, 0, false); follow(mo, [[0, 16.0, -1.8], [2.4, 16.0, -1.8], [5.4, -10, -1.8], [7.4, -22, -1.8]], t, 0, false); follow(bk, [[0, 21.5, 1.8], [6.6, 21.5, 1.8], [9.4, -4, 1.8], [11.5, -15, 1.8]], t, 0, false); follow(p, [[0, 21.5, -1.8], [7.4, 21.5, -1.8], [10.2, -4, -1.8], [12, -14, -1.8]], t, 0, false); walk(p, t); k.upd(t); } }; };
+/* 77 */ S[77] = g => {
+  K.ground(g);
+  asphalt(g, -24, 0, 50, 9.6);
+  K.dashX(g, 0, -48, 0.5, 0xf2d03a, 4.6, 2.4);
+  const ferry = K.buildFerry(g, { xPier: 5.2, rampLen: 3.4, hullLen: 18.0, hullW: 10.8, deckY: 0.72, pierY: 0.26 });
+  const k = kit(g);
+  const c = car(0x3b82f6), tk = truck('box', 0xd9622b), mo = moto({ col: 0xdc2626 }), p = person(0x2a7bd0), bk = bike(0x16a34a);
+  [tk, c, mo, bk, p].forEach(o => { o.rotation.order = 'YXZ'; g.add(o); });
+  lines(k, [
+    ['Phà cập bến, hạ cầu dẫn: Xe cơ giới, máy thi công xuống TRƯỚC ✔', -6, 6.8, 0, 'info', 12, 0.3, 6.8],
+    ['Sau đó mới đến xe thô sơ và người đi bộ xuống SAU ✔', -6, 6.8, 0, 'ok', 12, 7.0, 13.5],
+    ['→ đáp án 2', 2, 9.2, 0, 'ok', 4.5, 10.2, 13.5]
+  ]);
+  const driveOff = (o, pts, t) => {
+    follow(o, pts, t, 0, false);
+    o.rotation.y = -PI / 2;
+    o.position.y = ferry.yAt(o.position.x);
+    o.rotation.x = ferry.pitchAt(o.position.x, -1);
+  };
+  return {
+    cam: [-2.5, 13.5, 28.0, 5.5, 1.4, -0.5], zf: 0.78, dur: 13.5,
+    update(t) {
+      /* t=0..1.5s: cầu dẫn thủy lực hạ êm sát mặt bến; xe chờ trên boong rồi mới lăn bánh (không đi xuyên phà!) */
+      const rampOpen = K.ss(clamp((t - 0.15) / 1.35, 0, 1));
+      ferry.update(t, rampOpen);
+      driveOff(tk, [[0, 12.6, 0], [1.7, 12.6, 0], [5.4, -14, 0], [7.2, -28, 0]], t);
+      driveOff(c, [[0, 18.6, 2.0], [2.8, 18.6, 2.0], [6.2, -10, 2.0], [8.2, -24, 2.0]], t);
+      driveOff(mo, [[0, 17.8, -2.0], [3.4, 17.8, -2.0], [6.8, -12, -2.0], [8.8, -24, -2.0]], t);
+      driveOff(bk, [[0, 23.0, 2.0], [7.4, 23.0, 2.0], [10.8, -4, 2.0], [13.5, -16, 2.0]], t);
+      driveOff(p, [[0, 22.8, -2.0], [8.0, 22.8, -2.0], [11.6, -4, -2.0], [13.5, -13, -2.0]], t);
+      walk(p, t, t > 8.0 ? 5.2 : 0);
+      k.upd(t);
+    }
+  };
+};
 /* 78 */ S[78] = g => { road2(g); const k = kit(g); const c = car(0x3b82f6); g.add(c); const bl = c.userData.br;
   lines(k, [['Đường nhiều làn: đi đúng làn quy định, KHÔNG chuyển làn tùy tiện', -16, 5.6, 3.6, 'info', 11, 0.3, 4], ['Khi cần chuyển: BẬT xi nhan trước', -4, 5.6, 3.6, 'info', 9, 4, 7], ['Chỉ chuyển sang làn LIỀN KỀ, tại nơi vạch cho phép → đáp án 2', 8, 5.6, 1, 'ok', 12, 7, 12]]);
   return { cam: [-8, 12, 24, 0, 0, 1], zf: 0.7, dur: 12, update(t) { follow(c, [[0, -11, 5.4], [4, -11, 5.4], [7, -4, 5.4], [9, 8, 1.8], [12, 11, 1.8]], t, 0, false); blink(c.userData.br, t, t > 4 && t < 9); k.upd(t); } }; };

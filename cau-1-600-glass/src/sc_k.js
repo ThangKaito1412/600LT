@@ -669,9 +669,126 @@ S[194] = g => { crash(g); const k = kit(g); const p = police(), d = person(0x2a7
 S[195] = g => { crash(g); const k = kit(g); const h = person(0x2a7bd0); g.add(h);
   lines(k, [['Người có mặt tại nơi xảy ra tai nạn ⚠', -2, 6.8, 3.6, 'info', 11, 0.3, 4], ['Giúp đỡ, cứu chữa kịp thời; báo ngay Công an, y tế, UBND gần nhất; bảo vệ hiện trường ✔ → đáp án 1', 0, 6.8, 3.6, 'ok', 15, 4, 12]]);
   return { cam: [-6, 10, 22, 0, 0.5, 4], zf: 0.7, dur: 12, update(t) { h.position.set(lerp(-6, -1.2, seg(t, 0, 3)), 0, 6.8); h.rotation.y = PI / 2; walk(h, t); k.upd(t); } }; };
-S[196] = g => { road(g); const k = kit(g); const v = person(0xd04a2a); v.rotation.x = -PI / 2; v.position.set(0, 0.28, 3.6); g.add(v); const h = person(0x2a7bd0); h.position.set(0.2, 0, 4.6); h.rotation.y = -PI / 2; g.add(h);
-  lines(k, [['Nạn nhân KHÔNG còn hô hấp ⚠', -4, 6.4, 3.6, 'warn', 10, 0.3, 4], ['Đặt nằm NGỬA, khai thông đường thở, rồi hô hấp nhân tạo ✔ → đáp án 1', 0, 6.4, 3.6, 'ok', 14, 4, 12]]);
-  return { cam: [-4, 8, 16, 0, 0.5, 3.6], zf: 0.7, dur: 12, update(t) { h.userData.body.position.z = Math.sin(t * 5) * 0.05; h.userData.armL.rotation.x = h.userData.armR.rotation.x = -1.4; k.upd(t); } }; };
+S[196] = g => {
+  road(g);
+  const k = kit(g);
+  /* Safe roadside rescue perimeter: hazard car back, safety cones, rescue mat & medical kit */
+  const aidCar = car(0xf8fafc); aidCar.position.set(-7.6, 0, 4.4); aidCar.rotation.y = PI / 2; g.add(aidCar);
+  cone(g, -4.4, 3.2); cone(g, -3.2, 5.2); cone(g, 3.2, 4.4);
+  /* Clean teal first-aid mat + white-and-red medical kit beside victim */
+  rbox(g, 2.55, 0.05, 1.65, 0x0f766e, -0.1, 0.055, 4.15, 0.02);
+  rbox(g, 0.44, 0.24, 0.30, 0xf8fafc, -1.55, 0.16, 4.65, 0.03);
+  box(g, 0.18, 0.05, 0.04, 0xdc2626, -1.55, 0.18, 4.81);
+  box(g, 0.05, 0.16, 0.04, 0xdc2626, -1.55, 0.18, 4.81);
+
+  /* Victim lying flat face-up (nằm ngửa) along X axis on mat: head at -X (-0.95), sternum at x=-0.38, feet at +X (+0.82) */
+  const vWrap = new THREE.Group();
+  vWrap.position.set(0.82, 0.20, 3.82);
+  vWrap.rotation.y = PI / 2;
+  const v = person(0xe05a3a, { pants: 0x334155 });
+  v.rotation.x = -PI / 2;
+  v.userData.armL.rotation.z = 0.16;
+  v.userData.armR.rotation.z = -0.16;
+  vWrap.add(v);
+  g.add(vWrap);
+
+  /* Dedicated anatomically accurate KNEELING RESCUER beside victim's chest (z = 4.64, facing -Z toward sternum!) */
+  const rescuer = new THREE.Group();
+  rescuer.position.set(-0.38, 0.08, 4.66);
+  g.add(rescuer);
+  const shirtM = M(0x2563eb, 0.72), pantsM = M(0x1e293b, 0.78), skinM = M(0xf0c29e, 0.65), shoeM = M(0x181a20, 0.8), hairM = M(0x1c1917, 0.85);
+  /* Kneeling legs: shins & shoes resting flat on mat behind knees, thighs angled up from knees to hips */
+  [-0.15, 0.15].forEach(lx => {
+    /* Shins flat on mat pointing +Z */
+    cyl(rescuer, 0.068, 0.055, 0.44, 0x1e293b, lx, 0.075, 0.02, PI / 2, 0, pantsM, 10);
+    rbox(rescuer, 0.12, 0.14, 0.18, 0x181a20, lx, 0.08, 0.28, 0.03, shoeM);
+    /* Knees touching mat at z = -0.20 */
+    sph(rescuer, 0.076, 0x1e293b, lx, 0.085, -0.20, pantsM);
+    /* Thighs rising steeply from knees (z=-0.20, y=0.09) to hips (z=+0.02, y=0.48) */
+    cyl(rescuer, 0.084, 0.072, 0.45, 0x1e293b, lx, 0.29, -0.09, 0.48, 0, pantsM, 12);
+  });
+  /* Pelvis anchored at (0, 0.50, 0.02) */
+  cyl(rescuer, 0.185, 0.195, 0.18, 0x1e293b, 0, 0.50, 0.02, 0, 0, pantsM, 14);
+  /* Upper torso + head + locked vertical CPR arms hinged cleanly at hips so press motion is strictly vertical onto sternum! */
+  const cprPivot = new THREE.Group();
+  cprPivot.position.set(0, 0.52, 0.0);
+  rescuer.add(cprPivot);
+  /* Torso leaned forward over victim's sternum */
+  const torsoGrp = new THREE.Group();
+  torsoGrp.rotation.x = -0.78; /* leans -Z toward victim's chest */
+  cprPivot.add(torsoGrp);
+  const torsoM = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.58, 16), shirtM);
+  torsoM.scale.set(1.06, 1, 0.66); torsoM.position.set(0, 0.30, 0); torsoM.castShadow = true; torsoGrp.add(torsoM);
+  const shldM = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10), shirtM);
+  shldM.scale.set(1.22, 0.42, 0.68); shldM.position.set(0, 0.56, 0); torsoGrp.add(shldM);
+  cyl(torsoGrp, 0.056, 0.066, 0.11, 0xf0c29e, 0, 0.68, 0, 0, 0, skinM, 12);
+  const rHead = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 14), skinM);
+  rHead.scale.set(0.92, 1.08, 0.98); rHead.position.set(0, 0.82, -0.02); rHead.castShadow = true; torsoGrp.add(rHead);
+  const rHair = new THREE.Mesh(new THREE.SphereGeometry(0.156, 14, 10, 0, PI * 2, 0, PI * 0.58), hairM);
+  rHair.position.set(0, 0.84, 0.01); torsoGrp.add(rHair);
+
+  /* Two straight, locked CPR arms dropping vertically from shoulders (~y=0.92, z=-0.42) directly onto victim sternum (y=0.28, z=-0.84) */
+  const mkLimb = (par, p0, p1, r0, r1, mat) => {
+    const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
+    const d = b.clone().sub(a), len = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 10), mat);
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    m.castShadow = true; par.add(m); return m;
+  };
+  const armsGrp = new THREE.Group();
+  cprPivot.add(armsGrp);
+  const handPos = [0, -0.22, -0.82]; /* directly over victim sternum at world (-0.38, 0.38, 3.84) */
+  [-0.25, 0.25].forEach(sx => {
+    const sh = [sx, 0.38, -0.40];
+    const el = [sx * 0.52, 0.08, -0.62];
+    sph(armsGrp, 0.068, 0x2563eb, sh[0], sh[1], sh[2], shirtM);
+    mkLimb(armsGrp, sh, el, 0.062, 0.052, shirtM);
+    sph(armsGrp, 0.050, 0xf0c29e, el[0], el[1], el[2], skinM);
+    mkLimb(armsGrp, el, handPos, 0.048, 0.040, skinM);
+  });
+  /* Interlocked hands resting squarely on the center of the sternum */
+  rbox(armsGrp, 0.14, 0.06, 0.11, 0xf0c29e, handPos[0], handPos[1], handPos[2], 0.02, skinM);
+
+  /* Clean visual cues: sky-blue airway ring (Phase 1) + green compression rhythm ring on sternum (Phase 2) */
+  const airRing = K.ring(g, -0.92, 3.82, 0.32, 0x38bdf8, 0.14);
+  const cprRing = K.ring(g, -0.38, 3.82, 0.28, 0x22c55e, 0.14);
+  cprRing.visible = false;
+
+  lines(k, [
+    ['Bước 1: Đặt nạn nhân NẰM NGỬA, khai thông đường thở (ngửa đầu nâng cằm) ✔', -0.2, 3.6, 3.8, 'info', 13, 0.3, 4.3],
+    ['Bước 2: Quỳ bên cạnh, ấn ép tim ngoài lồng ngực nhịp đều (~100–120 lần/phút) ✔', -0.2, 3.6, 3.8, 'ok', 13, 4.4, 12],
+    ['→ đáp án 1: Nằm ngửa, khai thông đường thở & hô hấp nhân tạo ✔', 0, 5.2, 3.8, 'ok', 12, 8.6, 12]
+  ]);
+  return {
+    cam: [-2.6, 4.2, 8.8, -0.3, 0.55, 3.9], zf: 0.78, dur: 12,
+    update(t) {
+      blink(aidCar, 'B', t);
+      if (t < 4.2) {
+        /* Phase 1: Rescuer gently checks/opens victim airway near head */
+        rescuer.position.x = lerp(-0.74, -0.68, Math.sin(t * 2.2) * 0.5 + 0.5);
+        cprPivot.position.y = 0.54 + Math.sin(t * 2.0) * 0.015;
+        cprPivot.rotation.x = -0.05;
+        airRing.visible = true;
+        airRing.scale.setScalar(0.9 + Math.sin(t * 4) * 0.12);
+        cprRing.visible = false;
+      } else {
+        /* Phase 2: Smooth shift beside sternum & crisp vertical CPR chest compressions (~105 bpm) */
+        const blend = ss(Math.min(1, (t - 4.2) / 0.55));
+        rescuer.position.x = lerp(-0.71, -0.38, blend);
+        const cyc = (t - 4.2) * 11.0; /* ~105 compressions/min */
+        const press = blend * Math.pow(0.5 - 0.5 * Math.cos(cyc), 1.6);
+        /* Vertical downward press from shoulders onto sternum (6 cm stroke) */
+        cprPivot.position.y = 0.52 - press * 0.075;
+        cprPivot.rotation.x = -press * 0.09;
+        airRing.visible = false;
+        cprRing.visible = true;
+        cprRing.scale.setScalar(0.85 + press * 0.35);
+      }
+      k.upd(t);
+    }
+  };
+};
 S[197] = g => {
   const { a } = crash(g);
   const xm = xmark(g, 0, 3.6, 4.8);

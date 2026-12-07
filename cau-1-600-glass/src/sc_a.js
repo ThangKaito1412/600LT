@@ -6,8 +6,8 @@ export function env(g, o = {}) {
   roadX(g, o);
   if (o.bare) return;
   const zFar = Math.max(Math.abs(o.z0 ?? -7.2), Math.abs(o.z1 ?? 7.2)) + 1.4;
-  const idx = o.theme != null ? o.theme : ((window.__QNUM || 1) * 7 + 2);
-  applyBackdrop(g, idx, { zFar, oneSide: o.oneSide, noRail: o.noRail, clearBands: o.clearBands });
+  const idx = (window.__QNUM || 1) * 7 + 2;
+  applyBackdrop(g, idx, { zFar, theme: o.theme, oneSide: o.oneSide, noRail: o.noRail, clearBands: o.clearBands });
 }
 const lane = (x, z, v = 8, per = 90) => t => ((x + v * t + 60) % per) - 60;
 export const S = {};

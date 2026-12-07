@@ -3,6 +3,7 @@ import { kit } from './sc_a.js';
 import { fireTruck, ambulance, policeCar, flash, beam } from './sc_x.js';
 import { applyBackdrop, junctionDecor } from './themes.js';
 import { REAL_SIGNS, loadRealSignTex } from './realsign.js';
+import { asphaltMat, sidewalkMat, carPaint, autoGlass, matteMetal, lampGlowMat, foliageMat, grassMat } from './pbr.js';
 
 const { THREE, PI, clamp, ss, box, cyl, sph, car, truck, bus, moto, bike, police: officer, cone, mark, follow, blink, M, bas, ground } = K;
 export const S = {};
@@ -44,11 +45,18 @@ const VF = {
   ped3: () => K.person(0x2b5088, { cap: 0xf4f4f4 }),
   train: () => {
     const g = new THREE.Group();
-    K.rbox(g, 3.1, 3.4, 22, 0x2358a6, 0, 2.15, 0, 0.25);
-    box(g, 3.16, 0.85, 22.1, 0xedf1f5, 0, 2.25, 0);
-    box(g, 2.5, 0.9, 0.12, 0x9ec9e8, 0, 2.95, 11.02);
-    box(g, 2.9, 0.55, 21.2, 0x22262b, 0, 0.55, 0);
-    sph(g, 0.24, 0xfff6c2, 0, 1.55, 11.06, bas(0xfff6c2));
+    const blue = carPaint(0x1e4d94), white = carPaint(0xf1f5f9), red = carPaint(0xdc2626);
+    const dark = matteMetal(0x272c35), gls = autoGlass(0x132234, 0.86);
+    K.rbox(g, 3.08, 3.38, 22, 0x1e4d94, 0, 2.22, 0, 0.22, blue);
+    box(g, 3.12, 0.72, 22.05, 0xf1f5f9, 0, 2.28, 0, white);
+    box(g, 3.14, 0.18, 22.08, 0xdc2626, 0, 1.84, 0, red);
+    [-0.68, 0.68].forEach(x => box(g, 1.12, 0.85, 0.12, 0x132234, x, 2.95, 11.02, gls));
+    [-1.55, 1.55].forEach(x => {
+      for (let z = -9.2; z <= 8.2; z += 1.9) box(g, 0.05, 0.86, 1.25, 0x132234, x, 2.45, z, gls);
+    });
+    box(g, 2.86, 0.56, 21.2, 0x22262b, 0, 0.58, 0, dark);
+    cyl(g, 0.24, 0.24, 0.14, 0xfff6c2, 0, 3.55, 11.04, PI / 2, 0, lampGlowMat(0xfff6c2, 2.2), 14);
+    [-0.95, 0.95].forEach(x => cyl(g, 0.15, 0.15, 0.14, 0xfff6c2, x, 1.42, 11.04, PI / 2, 0, lampGlowMat(0xfff6c2, 1.8), 12));
     return g;
   }
 };
@@ -514,7 +522,9 @@ const rectArm = (g, arm, t0, r0, lt, lr, col, y = 0.05) => {
 const boxArm = (g, arm, t0, r0, lt, lr, h, col) => {
   const [x, z] = wp(arm, t0, r0);
   const ax = arm === 'W' || arm === 'E';
-  return box(g, ax ? lt : lr, h, ax ? lr : lt, col, x, h / 2, z);
+  const w = ax ? lt : lr, d = ax ? lr : lt;
+  const mat = col === AS ? asphaltMat(w, d) : (col === SWK ? sidewalkMat(w, d) : undefined);
+  return box(g, w, h, d, col, x, h / 2, z, mat);
 };
 
 /* Mũi tên chỉ hướng trắng trên mặt đường cho mọi nhánh (hướng chạy = +Z cục bộ) */
@@ -647,7 +657,7 @@ function straightRoad(g, hw, arms, cl = 'dash', spec = {}, qn = 500) {
 
 function junction(g, hw, arms = ALL, cl = 'dash', spec = {}, qn = 500) {
   ground(g);
-  box(g, 2 * hw, 0.04, 2 * hw, AS, 0, 0.02, 0);
+  box(g, 2 * hw, 0.04, 2 * hw, AS, 0, 0.02, 0, asphaltMat(2 * hw, 2 * hw));
   const offs = interiorOffsets(hw);
 
   ALL.forEach(k => {
@@ -716,7 +726,7 @@ function junction(g, hw, arms = ALL, cl = 'dash', spec = {}, qn = 500) {
 
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
     if (spec.dualRight && sx === 1 && sz === -1) return;
-    box(g, 2.6, 0.14, 2.6, SWK, sx * (hw + 1.3), 0.07, sz * (hw + 1.3));
+    box(g, 2.6, 0.14, 2.6, SWK, sx * (hw + 1.3), 0.07, sz * (hw + 1.3), sidewalkMat(2.6, 2.6));
   });
 
   junctionDecor(g, hw, qn, arms, !!spec.dualRight);
@@ -729,10 +739,10 @@ function ringJ(g, angs, qn = 500) {
   const hw = 3.8;
   angs.forEach(a => {
     const d = [Math.cos(a * PI / 180), Math.sin(a * PI / 180)];
-    const m = box(g, 60, 0.04, 2 * hw, AS, d[0] * (RO + 28), 0.02, d[1] * (RO + 28));
+    const m = box(g, 60, 0.04, 2 * hw, AS, d[0] * (RO + 28), 0.02, d[1] * (RO + 28), asphaltMat(60, 2 * hw));
     m.rotation.y = -a * PI / 180;
     [1, -1].forEach(s => {
-      const sd = box(g, 60, 0.14, 2.6, SWK, d[0] * (RO + 28) - d[1] * s * (hw + 1.3), 0.07, d[1] * (RO + 28) + d[0] * s * (hw + 1.3));
+      const sd = box(g, 60, 0.14, 2.6, SWK, d[0] * (RO + 28) - d[1] * s * (hw + 1.3), 0.07, d[1] * (RO + 28) + d[0] * s * (hw + 1.3), sidewalkMat(60, 2.6));
       sd.rotation.y = -a * PI / 180;
     });
     for (let i = 0; i < 6; i++) {
@@ -747,14 +757,17 @@ function ringJ(g, angs, qn = 500) {
       zb.rotation.y = -a * PI / 180;
     }
   });
-  const disk = new THREE.Mesh(new THREE.CylinderGeometry(RO, RO, 0.04, 56), new THREE.MeshStandardMaterial({ color: AS, roughness: 1 }));
-  disk.position.y = 0.04; g.add(disk);
-  const isl = new THREE.Mesh(new THREE.CylinderGeometry(RI, RI, 0.26, 40), M(0x56a346));
-  isl.position.y = 0.16; g.add(isl);
-  sph(g, 1.3, 0x388e3c, 0, 0.9, 0).scale.set(1.3, 0.7, 1.3);
-  const cur = new THREE.Mesh(new THREE.RingGeometry(RI, RI + 0.35, 40), new THREE.MeshStandardMaterial({ color: SWK, side: THREE.DoubleSide }));
-  cur.rotation.x = -PI / 2; cur.position.y = 0.3; g.add(cur);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(RO, RO + 2.6, 56), new THREE.MeshStandardMaterial({ color: SWK, side: THREE.DoubleSide }));
+  const disk = new THREE.Mesh(new THREE.CylinderGeometry(RO, RO, 0.04, 56), asphaltMat(RO * 2, RO * 2));
+  disk.position.y = 0.04; disk.receiveShadow = true; g.add(disk);
+  const isl = new THREE.Mesh(new THREE.CylinderGeometry(RI, RI, 0.28, 40), grassMat(0xffffff, 2));
+  isl.position.y = 0.16; isl.receiveShadow = true; g.add(isl);
+  /* Landscaped roundabout planter bed with sculpted ornamental shrubs */
+  const bushGeo = new THREE.IcosahedronGeometry(1.15, 1);
+  const bush = new THREE.Mesh(bushGeo, foliageMat(0x2f8537));
+  bush.position.set(0, 0.85, 0); bush.scale.set(1.5, 0.72, 1.5); bush.castShadow = true; g.add(bush);
+  const cur = new THREE.Mesh(new THREE.RingGeometry(RI, RI + 0.35, 40), sidewalkMat(4, 4));
+  cur.rotation.x = -PI / 2; cur.position.y = 0.305; g.add(cur);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(RO, RO + 2.6, 56), sidewalkMat(22, 22));
   rim.rotation.x = -PI / 2; rim.position.y = 0.05; g.add(rim);
   junctionDecor(g, RO + 6, qn, ALL);
 }

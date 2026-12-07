@@ -4,22 +4,30 @@ const { THREE, PI, lerp, clamp, seg, ss, M, bas, box, rbox, cyl, sph, car, truck
 
 const g3 = () => new THREE.Group();
 
-/* Nền xưởng kỹ thuật / gara sạch sẽ (thay cho bãi cỏ vô lý) */
+/* Nền xưởng kỹ thuật / gara tông xám xanh dịu mắt (không bao giờ chói trắng) */
 export function workshopFloor(g, dark = false) {
-  const bgCol = dark ? 0x2c364a : 0xdde3ec;
-  const tileA = dark ? '#38445c' : '#cfd6e0';
-  const tileB = dark ? '#2e394e' : '#c3ccd8';
+  const bgCol = dark ? 0x1e2636 : 0x38465c;
+  const tileA = dark ? '#2a3447' : '#4d5b73';
+  const tileB = dark ? '#232c3d' : '#435066';
+  const lineCol = dark ? '#3a475e' : '#354154';
   const t = tex(256, 256, (c, W, H) => {
     c.fillStyle = tileA; c.fillRect(0, 0, W, H);
     c.fillStyle = tileB; c.fillRect(0, 0, 128, 128); c.fillRect(128, 128, 128, 128);
-    c.strokeStyle = dark ? '#475569' : '#b2bcc9'; c.lineWidth = 3; c.strokeRect(0, 0, W, H);
+    c.strokeStyle = lineCol; c.lineWidth = 3; c.strokeRect(0, 0, W, H);
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16);
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }));
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ map: t, roughness: 0.90, metalness: 0.04 }));
   fl.rotation.x = -PI / 2; fl.receiveShadow = true; g.add(fl);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(80, 26), M(bgCol, 0.9));
-  wall.position.set(0, 13, -14); g.add(wall);
-  box(g, 80, 0.35, 0.25, dark ? 0x475569 : 0x9aa5b4, 0, 0.18, -13.85);
+  const wMat = M(bgCol, 0.92);
+  const wallB = new THREE.Mesh(new THREE.PlaneGeometry(90, 34), wMat);
+  wallB.position.set(0, 17, -14); g.add(wallB);
+  const wallL = new THREE.Mesh(new THREE.PlaneGeometry(90, 34), wMat);
+  wallL.rotation.y = PI / 2; wallL.position.set(-28, 17, 6); g.add(wallL);
+  const wallR = new THREE.Mesh(new THREE.PlaneGeometry(90, 34), wMat);
+  wallR.rotation.y = -PI / 2; wallR.position.set(28, 17, 6); g.add(wallR);
+  /* Chân tường & đường chỉ xưởng tinh tế */
+  box(g, 90, 0.42, 0.25, dark ? 0x334155 : 0x2a3548, 0, 0.21, -13.85);
+  box(g, 90, 0.14, 0.12, dark ? 0x475569 : 0x5c6e8a, 0, 2.2, -13.92);
 }
 
 /* ==================== VẼ BIỂU TƯỢNG ĐỒNG HỒ TÁP-LÔ CHUẨN ẢNH ĐỀ ==================== */
@@ -269,35 +277,56 @@ export function dashCluster(iconKey, explainTxt) {
     const k = kit(g);
     const dashG = g3(); g.add(dashG);
 
-    /* Mặt táp-lô vòm cong + viền crôm + 2 đồng hồ tua máy / tốc độ + màn hình trung tâm */
-    rbox(dashG, 6.8, 3.1, 1.2, 0x151922, 0, 1.95, -0.5, 0.28, M(0x151922, 0.75, 0.15));
-    rbox(dashG, 6.4, 2.65, 0.18, 0x0b0e14, 0, 1.95, 0.06, 0.2);
+    /* Mặt táp-lô vòm cong + tấm nền tối phẳng + 2 đồng hồ tua máy / tốc độ + màn hình cảnh báo trung tâm */
+    rbox(dashG, 6.9, 3.2, 1.15, 0x151922, 0, 1.95, -0.58, 0.24, M(0x151922, 0.72, 0.16));
+    /* Tấm nền kính mặt đồng hồ phẳng ở z = 0.08 (mặt trước z = 0.14) — không dùng rbox dày che mất mặt đồng hồ */
+    box(dashG, 6.36, 2.66, 0.12, 0x090d14, 0, 1.95, 0.08, M(0x090d14, 0.55, 0.12));
 
-    /* Đồng hồ trái (RPM) & phải (km/h) */
+    /* Đồng hồ trái (RPM) & phải (km/h) với kim chỉ dao động nhẹ như xe đang nổ máy */
     const dialTex = (max, unit) => tex(256, 256, (c, W, H) => {
       c.clearRect(0, 0, W, H);
-      c.strokeStyle = '#334155'; c.lineWidth = 10; c.beginPath(); c.arc(128, 128, 112, 0, PI * 2); c.stroke();
+      c.fillStyle = '#0d131f'; c.beginPath(); c.arc(128, 128, 118, 0, PI * 2); c.fill();
+      c.strokeStyle = '#475569'; c.lineWidth = 8; c.beginPath(); c.arc(128, 128, 114, 0, PI * 2); c.stroke();
       for (let i = 0; i <= 8; i++) {
         const a = PI * 0.75 + (i / 8) * PI * 1.5;
-        c.strokeStyle = i >= 7 ? '#ef4444' : '#94a3b8'; c.lineWidth = 6;
-        c.beginPath(); c.moveTo(128 + Math.cos(a) * 88, 128 + Math.sin(a) * 88); c.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108); c.stroke();
+        c.strokeStyle = i >= 7 ? '#ef4444' : '#cbd5e1'; c.lineWidth = 6;
+        c.beginPath(); c.moveTo(128 + Math.cos(a) * 84, 128 + Math.sin(a) * 84); c.lineTo(128 + Math.cos(a) * 106, 128 + Math.sin(a) * 106); c.stroke();
       }
-      c.fillStyle = '#94a3b8'; c.font = 'bold 24px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(unit, 128, 186);
+      c.fillStyle = '#cbd5e1'; c.font = 'bold 24px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(unit, 128, 186);
     });
-    [-2.05, 2.05].forEach((dx, i) => {
-      const dm = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 1.85), new THREE.MeshBasicMaterial({ map: dialTex(i ? 200 : 8, i ? 'km/h' : 'x1000 rpm'), transparent: true }));
-      dm.position.set(dx, 1.92, 0.17); dashG.add(dm);
-      const nd = box(dashG, 0.68, 0.05, 0.03, 0xef4444, dx, 1.92, 0.19, bas(0xef4444));
-      nd.rotation.z = i ? 2.4 : 2.1;
+    const needles = [];
+    [-2.08, 2.08].forEach((dx, i) => {
+      const dm = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 1.88), new THREE.MeshBasicMaterial({ map: dialTex(i ? 200 : 8, i ? 'km/h' : 'x1000 rpm'), transparent: true }));
+      dm.position.set(dx, 1.94, 0.165); dashG.add(dm);
+      const piv = g3(); piv.position.set(dx, 1.94, 0.19); dashG.add(piv);
+      box(piv, 0.66, 0.055, 0.025, 0xef4444, 0.28, 0, 0, bas(0xef4444));
+      cyl(piv, 0.11, 0.11, 0.04, 0x94a3b8, 0, 0, 0.01, PI / 2, 0, M(0x94a3b8, 0.3, 0.7), 12);
+      piv.rotation.z = i ? 2.45 : 2.15;
+      needles.push({ piv, base: i ? 2.45 : 2.15, amp: i ? 0.06 : 0.14 });
     });
 
-    /* Màn hình trung tâm hiển thị ĐÚNG KÝ HIỆU ĐÈN BÁO (không có chữ tiếng Việt lộ đáp án!) */
+    /* Màn hình trung tâm hiển thị ĐÚNG KÝ HIỆU ĐÈN BÁO nhấp nháy nổi bật (không bị khung rbox che) */
+    const glowCols = {
+      brake: 0xf57c1f, oil: 0xe52521, door: 0xe52521, belt: 0xe52521, fuel: 0xe0533c,
+      temp: 0xe52521, engine: 0xf5b324, tire: 0xf7df1e, abs: 0xf58220, steer: 0xeb342e,
+      hazard: 0xef231c, eco: 0x22c55e
+    };
+    const warnCol = glowCols[iconKey] || 0xf59e0b;
     const iconTex = tex(256, 256, (c, W, H) => drawDashIcon(c, W, H, iconKey));
-    rbox(dashG, 2.08, 2.08, 0.08, 0x263042, 0, 1.96, 0.16, 0.14);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: iconTex }));
-    scr.position.set(0, 1.96, 0.215); dashG.add(scr);
+    box(dashG, 2.18, 2.18, 0.06, 0x1f2937, 0, 1.96, 0.155, M(0x1f2937, 0.45, 0.35));
+    /* Viền LED sáng nhấp nháy theo màu đèn cảnh báo */
+    const haloMat = bas(warnCol, { transparent: true, opacity: 0.9 });
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.10, 2.10), haloMat);
+    halo.position.set(0, 1.96, 0.192); dashG.add(halo);
+    /* Nền màn hình đen OLED ở z = 0.205 */
+    const scrBg = new THREE.Mesh(new THREE.PlaneGeometry(1.94, 1.94), bas(0x0b0e14));
+    scrBg.position.set(0, 1.96, 0.205); dashG.add(scrBg);
+    /* Biểu tượng đèn báo nhấp nháy rõ rệt ở z = 0.22 */
+    const scrMat = new THREE.MeshBasicMaterial({ map: iconTex, transparent: true, opacity: 1 });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 1.88), scrMat);
+    scr.position.set(0, 1.96, 0.22); dashG.add(scr);
 
-    /* Vành vô-lăng mờ phía dưới để người học nhận ra ngay bảng đồng hồ sau tay lái */
+    /* Vành vô-lăng phía dưới để người học nhận ra ngay bảng đồng hồ sau tay lái */
     const sw = g3(); sw.position.set(0, 0.35, 1.55); sw.rotation.x = -0.32; dashG.add(sw);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.11, 14, 40, PI * 1.15), M(0x1f242d, 0.55));
     rim.rotation.z = -0.075 * PI; sw.add(rim);
@@ -314,7 +343,13 @@ export function dashCluster(iconKey, explainTxt) {
         const rev = !!window.__REV;
         sub.grp.visible = rev;
         dashG.position.x = lerp(dashG.position.x, rev ? -2.15 : 0, 0.12);
-        scr.visible = iconKey === 'eco' ? true : (Math.floor(t * 2.4) % 4 !== 3 || t < 1.2);
+        /* Nhấp nháy rõ ràng nhịp 1.6 Hz cho đèn cảnh báo táp-lô (giữ nền đen OLED cố định, chỉ icon & viền sáng chớp) */
+        const pulse = iconKey === 'eco'
+          ? (0.72 + 0.28 * Math.sin(t * 3.2))
+          : ((Math.sin(t * PI * 3.2) > -0.25) ? 1.0 : 0.16);
+        scrMat.opacity = pulse;
+        haloMat.opacity = iconKey === 'eco' ? (0.45 + 0.35 * pulse) : (pulse > 0.5 ? 0.92 : 0.12);
+        needles.forEach((n, idx) => { n.piv.rotation.z = n.base + Math.sin(t * (2.2 + idx * 0.7)) * n.amp; });
         if (rev) sub.anim(t);
         k.upd(t);
       }

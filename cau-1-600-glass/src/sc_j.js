@@ -2,6 +2,7 @@ import * as K from './kit.js';
 import { kit, env } from './sc_a.js';
 import { road, road2, driver, xmark, policeCar, flash, ambulance, railCross, train, beam } from './sc_x.js';
 import { applyBackdrop } from './themes.js';
+import { carPaint, autoGlass, darkTrimMat, matteMetal, lampGlowMat, addContactShadow, addLicensePlate, corrugatedMat } from './pbr.js';
 const { THREE, PI, lerp, seg, ss, clamp, M, box, rbox, cyl, sph, car, truck, bus, moto, bike, person, police, walk, follow, tree, building, sign, asphalt, mark, dashX, solidX, curb, median, barrierRail, cone, board, bas, blink, tex, ring } = K;
 export const S = {};
 const R = (o, a, b, x0, x1, z, t) => follow(o, [[a, x0, z], [b, x1, z]], t, 0, false);
@@ -45,47 +46,58 @@ const RC = g => { road(g, { clearBands: [[-6, 6]] }); const rc = railCross(g, 0)
 /* --- Phương tiện chuyên biệt cho hạng GPLX & vận tải --- */
 export function van16(col = 0x2a9d6f) {
   const v = new THREE.Group();
-  rbox(v, 2.0, 1.85, 5.4, col, 0, 1.15, 0, 0.14);
-  rbox(v, 1.86, 0.62, 0.1, 0x9ec9e8, 0, 1.48, 2.68, 0.04);
-  [-1.01, 1.01].forEach(x => box(v, 0.04, 0.56, 3.8, 0x9ec9e8, x, 1.48, -0.35));
-  [-0.7, 0.7].forEach(x => box(v, 0.34, 0.18, 0.08, 0xfff8d0, x, 0.72, 2.71, bas(0xfff8d0)));
-  [-0.75, 0.75].forEach(x => box(v, 0.28, 0.22, 0.08, 0xff2a2a, x, 0.78, -2.71, bas(0xff2a2a)));
-  [[-0.95, 1.65], [0.95, 1.65], [-0.95, -1.65], [0.95, -1.65]].forEach(([x, z]) => {
-    cyl(v, 0.38, 0.38, 0.26, 0x1c1e22, x, 0.38, z, 0, PI / 2);
+  const paint = carPaint(col);
+  const gls = autoGlass(0x16263b, 0.86);
+  const trim = darkTrimMat();
+  addContactShadow(v, 2.42, 5.85, 0, 0, 0.86);
+  rbox(v, 2.02, 1.88, 5.4, col, 0, 1.24, 0, 0.16, paint);
+  box(v, 1.86, 0.68, 0.08, 0x16263b, 0, 1.62, 2.68, gls);
+  [-1.02, 1.02].forEach(x => {
+    box(v, 0.04, 0.62, 4.15, 0x16263b, x, 1.60, -0.28, gls);
+    for (let z = -1.6; z <= 1.2; z += 1.35) box(v, 0.05, 0.64, 0.08, 0x1e2228, x, 1.60, z, trim);
   });
+  box(v, 1.12, 0.28, 0.06, 0x1e2228, 0, 0.84, 2.71, trim);
+  [-0.72, 0.72].forEach(x => box(v, 0.34, 0.16, 0.08, 0xfff8cc, x, 0.84, 2.72, lampGlowMat(0xfff8cc, 1.45)));
+  [-0.78, 0.78].forEach(x => box(v, 0.24, 0.36, 0.08, 0xdc2626, x, 0.92, -2.72, lampGlowMat(0xdc2626, 0.95)));
+  addLicensePlate(v, '29B-168.88', 0, 0.56, 2.73, 0, 0.48, 0.13, '#facc15', '#0f172a');
+  [[-0.96, 1.65], [0.96, 1.65], [-0.96, -1.65], [0.96, -1.65]].forEach(([x, z]) => K.wheel(v, x, 0.38, z, 0.38, 0.25));
   return v;
 }
 export function carTrailer(col = 0x2563eb) {
   const g = new THREE.Group();
   const c = car(col); c.position.z = 1.8; g.add(c);
-  box(g, 0.12, 0.1, 1.3, 0x374151, 0, 0.45, -0.75);
-  rbox(g, 1.72, 0.85, 2.5, 0x64748b, 0, 0.85, -2.4, 0.06);
-  rbox(g, 1.64, 0.55, 2.4, 0xd97706, 0, 1.35, -2.4, 0.06);
-  [-0.88, 0.88].forEach(x => cyl(g, 0.34, 0.34, 0.24, 0x1c1e22, x, 0.34, -2.4, 0, PI / 2));
+  addContactShadow(g, 2.05, 2.95, 0, -2.4, 0.78);
+  box(g, 0.12, 0.10, 1.35, 0x334155, 0, 0.45, -0.75, matteMetal(0x334155));
+  rbox(g, 1.74, 0.82, 2.52, 0x475569, 0, 0.84, -2.4, 0.05, corrugatedMat(0x475569, 3, 1));
+  rbox(g, 1.66, 0.54, 2.40, 0xd97706, 0, 1.36, -2.4, 0.06, carPaint(0xd97706));
+  [-0.88, 0.88].forEach(x => K.wheel(g, x, 0.34, -2.4, 0.34, 0.22));
   return g;
 }
 export function busTrailer(col = 0x7c3aed) {
   const g = new THREE.Group();
   const b = bus(col); b.position.z = 2.2; g.add(b);
-  box(g, 0.16, 0.12, 1.5, 0x374151, 0, 0.52, -3.1);
-  rbox(g, 2.25, 1.95, 3.2, col, 0, 1.35, -5.2, 0.12);
-  [-1.14, 1.14].forEach(x => box(g, 0.04, 0.5, 2.4, 0x9ec9e8, x, 1.72, -5.2));
-  [-1.08, 1.08].forEach(x => cyl(g, 0.44, 0.44, 0.3, 0x1c1e22, x, 0.44, -5.2, 0, PI / 2));
+  addContactShadow(g, 2.65, 3.65, 0, -5.2, 0.82);
+  box(g, 0.18, 0.12, 1.55, 0x334155, 0, 0.52, -3.1, matteMetal(0x334155));
+  rbox(g, 2.28, 1.98, 3.25, col, 0, 1.40, -5.2, 0.12, carPaint(col));
+  [-1.16, 1.16].forEach(x => box(g, 0.04, 0.56, 2.45, 0x16263b, x, 1.78, -5.2, autoGlass(0x16263b, 0.84)));
+  [-1.08, 1.08].forEach(x => K.wheel(g, x, 0.44, -5.2, 0.44, 0.30));
   return g;
 }
 export function mixerTruck() {
   const t = truck('flat', 0xf59e0b);
-  const drm = cyl(t, 0.95, 1.15, 3.6, 0xe2e8f0, 0, 2.05, -0.9, PI / 2 - 0.18, 0);
-  cyl(t, 0.65, 0.95, 0.7, 0x2563eb, 0, 2.38, -2.75, PI / 2 - 0.18, 0);
+  const drumMat = carPaint(0xe2e8f0, { roughness: 0.32, metalness: 0.35 });
+  const drm = cyl(t, 0.94, 1.16, 3.65, 0xe2e8f0, 0, 2.08, -0.9, PI / 2 - 0.18, 0, drumMat, 20);
+  cyl(t, 0.64, 0.94, 0.72, 0x2563eb, 0, 2.40, -2.75, PI / 2 - 0.18, 0, carPaint(0x2563eb), 20);
   t.userData.drum = drm; return t;
 }
 export function miniCargo4() {
   const g = new THREE.Group();
-  rbox(g, 1.48, 1.35, 1.3, 0x0ea5e9, 0, 1.02, 1.05, 0.08);
-  box(g, 1.34, 0.48, 0.06, 0x9ec9e8, 0, 1.26, 1.71);
-  rbox(g, 1.52, 0.45, 2.1, 0x64748b, 0, 0.72, -0.68, 0.04);
-  rbox(g, 1.36, 0.6, 1.8, 0xb45309, 0, 1.15, -0.68, 0.05);
-  [[-0.72, 1.1], [0.72, 1.1], [-0.72, -1.1], [0.72, -1.1]].forEach(([x, z]) => cyl(g, 0.3, 0.3, 0.22, 0x1c1e22, x, 0.3, z, 0, PI / 2));
+  addContactShadow(g, 1.88, 3.95, 0, 0.0, 0.82);
+  rbox(g, 1.48, 1.35, 1.32, 0x0ea5e9, 0, 1.04, 1.05, 0.10, carPaint(0x0ea5e9));
+  box(g, 1.34, 0.50, 0.06, 0x16263b, 0, 1.28, 1.72, autoGlass(0x16263b, 0.84));
+  rbox(g, 1.54, 0.46, 2.12, 0x475569, 0, 0.72, -0.68, 0.04, corrugatedMat(0x475569, 3, 1));
+  rbox(g, 1.38, 0.62, 1.82, 0xb45309, 0, 1.16, -0.68, 0.05, carPaint(0xb45309));
+  [[-0.74, 1.1], [0.74, 1.1], [-0.74, -1.1], [0.74, -1.1]].forEach(([x, z]) => K.wheel(g, x, 0.30, z, 0.30, 0.22));
   return g;
 }
 

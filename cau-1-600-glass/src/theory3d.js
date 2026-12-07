@@ -3,8 +3,9 @@ import { kit } from './sc_a.js';
 import { fireTruck, ambulance, policeCar, flash } from './sc_x.js';
 import { applyBackdrop, junctionDecor } from './themes.js';
 import { plantRealSign } from './realsign.js';
+import { carPaint, autoGlass, chromeMat, rubberMat, darkTrimMat, matteMetal, lampGlowMat, addContactShadow, corrugatedMat } from './pbr.js';
 
-const { THREE, PI, clamp, ss, lerp, box, rbox, cyl, sph, mark, dashX, dashZ, asphalt, ground, car, truck, bus, moto, moped, moto3, bike, xichlo, wheelchair, tree, building, lamp, ring, glow, follow, blink, M, bas } = K;
+const { THREE, PI, clamp, ss, lerp, box, rbox, cyl, sph, mark, dashX, dashZ, asphalt, ground, car, truck, bus, moto, moped, moto3, xelam, xeloimay, bike, xichlo, wheelchair, tree, building, lamp, ring, glow, follow, blink, M, bas } = K;
 
 const G = () => new THREE.Group();
 
@@ -83,95 +84,95 @@ const FRONT_Z = {
 const alignFrontX = (lineX, frontZ, sc = 1, gap = 0.32) => lineX - gap - frontZ * sc;
 
 /* --- Các mẫu phương tiện chuẩn tỉ lệ thực tế (mặt trước hướng +Z) --- */
-/* Máy kéo nông nghiệp cỡ lớn chuẩn mẫu: bánh sau rất to vành vàng, đầu máy dài xanh lá, cabin kính cao, ống khói đứng */
+/* Máy kéo nông nghiệp cỡ lớn chuẩn mẫu: bánh sau rất to vành vàng, đầu máy dài xanh lá bóng, cabin kính cao, ống khói đứng */
 function makeTractor() {
   const g = G();
-  /* Bánh sau cực lớn + bánh trước nhỏ hơn, vành vàng đặc trưng máy kéo */
+  const green = carPaint(0x15803d);
+  const darkG = carPaint(0x14532d);
+  const yellow = carPaint(0xfacc15);
+  const trim = darkTrimMat();
+  const rub = rubberMat();
+  const steel = matteMetal(0x374151);
+
+  addContactShadow(g, 2.75, 4.15, 0, 0.12, 0.85);
   const trWheel = (x, y, z, r, w) => {
     const wl = G(); wl.position.set(x, y, z); g.add(wl);
-    cyl(wl, r, r, w, 0x16181c, 0, 0, 0, 0, PI / 2);
-    cyl(wl, r * 0.54, r * 0.54, w + 0.03, 0xfacc15, 0, 0, 0, 0, PI / 2);
-    cyl(wl, r * 0.22, r * 0.22, w + 0.05, 0x374151, 0, 0, 0, 0, PI / 2);
+    cyl(wl, r, r, w, 0x16181c, 0, 0, 0, 0, PI / 2, rub, 22);
+    cyl(wl, r * 0.54, r * 0.54, w + 0.03, 0xfacc15, 0, 0, 0, 0, PI / 2, yellow, 18);
+    cyl(wl, r * 0.22, r * 0.22, w + 0.05, 0x374151, 0, 0, 0, 0, PI / 2, steel, 12);
   };
   trWheel(-1.05, 0.82, -0.88, 0.82, 0.48);
   trWheel(1.05, 0.82, -0.88, 0.82, 0.48);
   trWheel(-0.90, 0.48, 1.24, 0.48, 0.32);
   trWheel(0.90, 0.48, 1.24, 0.48, 0.32);
 
-  /* Khung gầm & trục nối */
-  box(g, 1.15, 0.34, 2.75, 0x262a30, 0, 0.62, 0.22);
-  /* Thân máy & nắp capo xanh lá đặc trưng */
-  rbox(g, 1.28, 0.96, 2.05, 0x15803d, 0, 1.28, 0.68, 0.12);
-  /* Lưới tản nhiệt đen + đối trọng đầu máy + đèn pha tròn */
-  box(g, 1.06, 0.62, 0.08, 0x1e293b, 0, 1.28, 1.72);
-  rbox(g, 0.95, 0.36, 0.26, 0x475569, 0, 0.78, 1.80, 0.04);
-  [-0.56, 0.56].forEach(x => sph(g, 0.12, 0xfff6c2, x, 1.32, 1.74, bas(0xfff6c2)));
-  /* Vè chắn bùn cong ôm bánh sau */
-  [-1.05, 1.05].forEach(x => rbox(g, 0.56, 0.18, 1.65, 0x166534, x, 1.72, -0.88, 0.06));
-  /* Cabin kính cao rộng (tổng chiều cao ~3.0m ngang cabin xe tải) */
-  rbox(g, 1.68, 1.38, 1.48, 0x14532d, 0, 2.18, -0.68, 0.08);
-  box(g, 1.54, 0.92, 1.36, 0x9ec9e8, 0, 2.26, -0.68, K.glass());
-  rbox(g, 1.82, 0.16, 1.62, 0x15803d, 0, 2.94, -0.68, 0.05);
-  /* Ống khói đứng đen cao phía phải capo */
-  cyl(g, 0.075, 0.085, 1.55, 0x1e293b, 0.68, 2.25, 1.08);
-  box(g, 0.09, 0.09, 0.24, 0x1e293b, 0.68, 3.02, 1.0);
-  /* Cần móc kéo 3 điểm phía sau */
-  [-0.45, 0.45].forEach(x => box(g, 0.1, 0.1, 0.65, 0x475569, x, 0.75, -1.78));
+  box(g, 1.15, 0.34, 2.75, 0x262a30, 0, 0.62, 0.22, steel);
+  rbox(g, 1.28, 0.96, 2.05, 0x15803d, 0, 1.28, 0.68, 0.12, green);
+  box(g, 1.06, 0.62, 0.08, 0x1e293b, 0, 1.28, 1.72, trim);
+  rbox(g, 0.95, 0.36, 0.26, 0x475569, 0, 0.78, 1.80, 0.04, steel);
+  [-0.56, 0.56].forEach(x => sph(g, 0.12, 0xfff6c2, x, 1.32, 1.74, lampGlowMat(0xfff6c2, 1.5)));
+  [-1.05, 1.05].forEach(x => rbox(g, 0.56, 0.18, 1.65, 0x166534, x, 1.72, -0.88, 0.06, darkG));
+  rbox(g, 1.68, 1.38, 1.48, 0x14532d, 0, 2.18, -0.68, 0.08, darkG);
+  box(g, 1.54, 0.92, 1.36, 0x16263b, 0, 2.26, -0.68, autoGlass(0x16263b, 0.82));
+  rbox(g, 1.82, 0.16, 1.62, 0x15803d, 0, 2.94, -0.68, 0.05, green);
+  cyl(g, 0.075, 0.085, 1.55, 0x1e293b, 0.68, 2.25, 1.08, 0, 0, trim, 12);
+  box(g, 0.09, 0.09, 0.24, 0x1e293b, 0.68, 3.02, 1.0, trim);
+  [-0.45, 0.45].forEach(x => box(g, 0.1, 0.1, 0.65, 0x475569, x, 0.75, -1.78, steel));
   return g;
 }
 
-/* Xe đầu kéo kéo rơ moóc chuẩn mẫu: đầu kéo đỏ riêng biệt + 2 ống xả inox đứng + khe khớp nối thấy rõ + rơ moóc container xanh có gân dọc */
+/* Xe đầu kéo kéo rơ moóc chuẩn mẫu: sử dụng đầu kéo đỏ + container xanh gân sóng PBR sắc nét */
 function makeSemiTrailer() {
   const g = G();
-  /* 1. ĐẦU KÉO (màu đỏ thẫm đặc trưng, KHÔNG có thùng hàng liền thân) */
-  rbox(g, 2.25, 2.05, 2.15, 0xc81e1e, 0, 1.62, 2.52, 0.18);
-  /* Mui lướt gió khí động học trên nóc cabin đầu kéo */
-  rbox(g, 2.08, 0.56, 1.25, 0x991b1b, 0, 2.86, 2.15, 0.12);
-  /* Kính lái + lưới tản nhiệt mạ bạc + đèn pha */
-  box(g, 2.0, 0.78, 0.08, 0x9ec9e8, 0, 2.12, 3.60, K.glass());
-  box(g, 1.5, 0.52, 0.08, 0xd1d5db, 0, 1.15, 3.60);
-  [-0.78, 0.78].forEach(x => box(g, 0.34, 0.18, 0.08, 0xfff6c2, x, 0.96, 3.61, bas(0xfff6c2)));
-  /* Hai ống xả đứng mạ chrome cao sau cabin — nhận diện ngay là xe đầu kéo */
-  [-1.12, 1.12].forEach(x => cyl(g, 0.075, 0.075, 2.25, 0xe2e8f0, x, 2.18, 1.32));
-  /* Khung sát-xi đầu kéo + mâm xoay khớp nối (fifth-wheel) lộ rõ khe hở với rơ moóc */
-  rbox(g, 2.1, 0.30, 4.15, 0x1f2937, 0, 0.68, 1.25, 0.05);
-  cyl(g, 0.65, 0.7, 0.16, 0x374151, 0, 0.92, -0.15);
-  /* Bánh đầu kéo: 1 trục trước + 2 trục sau kéo */
+  const red = carPaint(0xc81e1e);
+  const darkRed = carPaint(0x991b1b);
+  const chrome = chromeMat();
+  const steel = matteMetal(0x2b313a);
+  const gls = autoGlass(0x16263b, 0.86);
+
+  addContactShadow(g, 2.8, 4.6, 0, 1.4, 0.86);
+  addContactShadow(g, 2.9, 6.8, 0, -3.75, 0.86);
+  rbox(g, 2.25, 2.05, 2.15, 0xc81e1e, 0, 1.62, 2.52, 0.18, red);
+  rbox(g, 2.08, 0.56, 1.25, 0x991b1b, 0, 2.86, 2.15, 0.12, darkRed);
+  box(g, 2.0, 0.78, 0.08, 0x16263b, 0, 2.12, 3.60, gls);
+  box(g, 1.5, 0.52, 0.08, 0xd1d5db, 0, 1.15, 3.60, chrome);
+  [-0.78, 0.78].forEach(x => box(g, 0.34, 0.18, 0.08, 0xfff6c2, x, 0.96, 3.61, lampGlowMat(0xfff6c2, 1.5)));
+  [-1.12, 1.12].forEach(x => cyl(g, 0.075, 0.075, 2.25, 0xe2e8f0, x, 2.18, 1.32, 0, 0, chrome, 12));
+  rbox(g, 2.1, 0.30, 4.15, 0x1f2937, 0, 0.68, 1.25, 0.05, steel);
+  cyl(g, 0.65, 0.7, 0.16, 0x374151, 0, 0.92, -0.15, 0, 0, steel, 16);
   [[-1.08, 2.75], [1.08, 2.75], [-1.08, 0.35], [1.08, 0.35], [-1.08, -0.68], [1.08, -0.68]].forEach(([x, z]) => K.wheel(g, x, 0.5, z, 0.5, 0.34));
 
-  /* 2. RƠ MOÓC / SƠ MI RƠ MOÓC CONTAINER XANH DƯƠNG CÓ KHE NỐI & KHUNG CHÂN CHỐNG RÕ RÀNG */
-  /* Thanh kéo / cổ ngỗng nối từ mâm xoay vào rơ moóc */
-  box(g, 0.55, 0.20, 1.45, 0x334155, 0, 0.96, -0.82);
-  /* Khung gầm rơ moóc + chân chống thép phía trước rơ moóc */
-  rbox(g, 2.42, 0.24, 6.2, 0x334155, 0, 1.12, -3.75, 0.04);
-  [-0.95, 0.95].forEach(x => box(g, 0.14, 0.72, 0.14, 0x475569, x, 0.72, -1.65));
-  /* Thùng container xanh dương có gân sóng dọc + dải phản quang vàng dọc hông */
-  rbox(g, 2.46, 2.45, 6.0, 0x1d4ed8, 0, 2.44, -3.75, 0.08);
-  for (let z = -6.35; z <= -1.15; z += 0.65) {
-    box(g, 2.52, 2.25, 0.09, 0x1e40af, 0, 2.44, z);
-  }
-  [-1.25, 1.25].forEach(x => box(g, 0.03, 0.14, 5.75, 0xfacc15, x, 1.38, -3.75, bas(0xfacc15)));
-  /* Cửa sau container trắng bạc + đèn hậu đỏ */
-  box(g, 2.32, 2.25, 0.06, 0xe2e8f0, 0, 2.44, -6.77);
-  [-0.85, 0.85].forEach(x => box(g, 0.32, 0.16, 0.06, 0xdc2626, x, 1.12, -6.86, bas(0xdc2626)));
-  /* Cụm 2 trục bánh rơ moóc phía sau */
+  box(g, 0.55, 0.20, 1.45, 0x334155, 0, 0.96, -0.82, steel);
+  rbox(g, 2.42, 0.24, 6.2, 0x334155, 0, 1.12, -3.75, 0.04, steel);
+  [-0.95, 0.95].forEach(x => box(g, 0.14, 0.72, 0.14, 0x475569, x, 0.72, -1.65, steel));
+  const ctn = new THREE.Mesh(new THREE.BoxGeometry(2.46, 2.45, 6.0), corrugatedMat(0x1d4ed8, 7, 1));
+  ctn.position.set(0, 2.44, -3.75); ctn.castShadow = true; ctn.receiveShadow = true; g.add(ctn);
+  [-1.25, 1.25].forEach(x => box(g, 0.03, 0.14, 5.75, 0xfacc15, x, 1.38, -3.75, lampGlowMat(0xfacc15, 0.5)));
+  box(g, 2.32, 2.25, 0.06, 0xe2e8f0, 0, 2.44, -6.77, carPaint(0xe2e8f0, { roughness: 0.4 }));
+  [-0.85, 0.85].forEach(x => box(g, 0.32, 0.16, 0.06, 0xdc2626, x, 1.12, -6.86, lampGlowMat(0xdc2626, 0.95)));
   [[-1.08, -5.05], [1.08, -5.05], [-1.08, -6.15], [1.08, -6.15]].forEach(([x, z]) => K.wheel(g, x, 0.5, z, 0.5, 0.34));
   return g;
 }
 
 function makeExcavator() {
   const g = G();
+  const catY = carPaint(0xf59e0b, { roughness: 0.34, metalness: 0.24, clearcoat: 0.65 });
+  const steel = matteMetal(0x374151);
+  const rub = rubberMat();
+  addContactShadow(g, 2.55, 3.65, 0, 0.1, 0.84);
   [-0.85, 0.85].forEach(x => {
-    rbox(g, 0.46, 0.52, 2.75, 0x242830, x, 0.28, 0, 0.14);
-    for (let z = -1.0; z <= 1.0; z += 0.5) cyl(g, 0.2, 0.2, 0.48, 0x454b54, x, 0.28, z, 0, PI / 2);
+    rbox(g, 0.46, 0.52, 2.75, 0x242830, x, 0.28, 0, 0.14, rub);
+    for (let z = -1.0; z <= 1.0; z += 0.5) cyl(g, 0.2, 0.2, 0.48, 0x454b54, x, 0.28, z, 0, PI / 2, steel, 14);
   });
-  box(g, 1.55, 0.28, 1.6, 0x3b4048, 0, 0.62, 0);
-  rbox(g, 1.95, 1.0, 2.25, 0xf59e0b, 0, 1.25, -0.25, 0.1);
-  rbox(g, 0.92, 1.25, 1.12, 0xfbbf24, -0.46, 1.95, 0.14, 0.06);
-  box(g, 0.82, 0.74, 1.0, 0x9ec9e8, -0.46, 2.02, 0.18, K.glass());
-  const b1 = box(g, 0.30, 0.36, 2.35, 0xd97706, 0.42, 2.05, 1.2); b1.rotation.x = -0.58;
-  const b2 = box(g, 0.26, 0.28, 1.55, 0xd97706, 0.42, 2.05, 2.48); b2.rotation.x = 0.85;
-  rbox(g, 0.72, 0.52, 0.58, 0x374151, 0.42, 1.28, 2.95, 0.06);
+  box(g, 1.55, 0.28, 1.6, 0x3b4048, 0, 0.62, 0, steel);
+  rbox(g, 1.95, 1.0, 2.25, 0xf59e0b, 0, 1.25, -0.25, 0.1, catY);
+  rbox(g, 0.92, 1.25, 1.12, 0xfbbf24, -0.46, 1.95, 0.14, 0.06, catY);
+  box(g, 0.82, 0.74, 1.0, 0x16263b, -0.46, 2.02, 0.18, autoGlass(0x16263b, 0.82));
+  const b1 = box(g, 0.30, 0.36, 2.35, 0xd97706, 0.42, 2.05, 1.2, catY); b1.rotation.x = -0.58;
+  const b2 = box(g, 0.26, 0.28, 1.55, 0xd97706, 0.42, 2.05, 2.48, catY); b2.rotation.x = 0.85;
+  /* Hydraulic piston cylinder */
+  cyl(g, 0.055, 0.055, 1.4, 0xdbe2ea, 0.42, 1.72, 1.15, -0.42, 0, chromeMat(), 10);
+  rbox(g, 0.72, 0.52, 0.58, 0x374151, 0.42, 1.28, 2.95, 0.06, steel);
   return g;
 }
 
@@ -180,40 +181,26 @@ function makeCarTrailer() {
   const c = car(0x2563eb);
   c.position.z = 1.05;
   g.add(c);
-  box(g, 0.12, 0.12, 1.35, 0x334155, 0, 0.45, -1.35);
-  rbox(g, 1.82, 1.22, 2.7, 0xf8fafc, 0, 1.12, -3.1, 0.08);
-  box(g, 1.78, 0.22, 2.65, 0x475569, 0, 0.48, -3.1);
+  addContactShadow(g, 2.15, 3.1, 0, -3.1, 0.78);
+  box(g, 0.12, 0.12, 1.35, 0x334155, 0, 0.45, -1.35, matteMetal(0x334155));
+  rbox(g, 1.82, 1.22, 2.7, 0xf8fafc, 0, 1.12, -3.1, 0.08, corrugatedMat(0xf1f5f9, 3, 1));
+  box(g, 1.78, 0.22, 2.65, 0x475569, 0, 0.48, -3.1, matteMetal(0x475569));
   [[-0.88, -3.1], [0.88, -3.1]].forEach(([x, z]) => K.wheel(g, x, 0.36, z, 0.36, 0.22));
   return g;
 }
 
 function makeTanker() {
-  const g = G();
-  const cab = truck('box', 0xd97706);
-  cab.children.forEach(ch => { if (ch.position && ch.position.z < 0 && ch.position.y > 1.2) ch.visible = false; });
-  g.add(cab);
-  const tank = cyl(g, 0.98, 0.98, 4.5, 0xe2e8f0, 0, 1.72, -1.05, PI / 2, 0);
-  tank.scale.set(1.06, 1, 0.94);
-  cyl(g, 1.0, 1.0, 0.42, 0xdc2626, 0, 1.72, -1.05, PI / 2, 0);
-  return g;
+  return truck('tank', 0xd97706);
 }
 
 /* Xe quân sự (xanh rêu quân đội, thùng bạt có khung gân, phù hiệu sao đỏ-vàng, đèn còi ưu tiên đỏ/xanh nhấp nháy) */
 function makeMilitary() {
   const g = truck('mil', 0x4b5d34);
-  /* Gân khung thùng bạt quân sự & vạch sao vàng trên nền đỏ mặt trước + hai bên cửa cabin */
-  for (let z = -2.8; z <= 1.8; z += 1.15) {
-    box(g, 2.48, 2.12, 0.08, 0x364624, 0, 2.08, z);
-  }
-  box(g, 0.22, 0.22, 0.08, 0xfacc15, 0, 1.55, 3.70, bas(0xfacc15));
-  [-1.16, 1.16].forEach(x => {
-    box(g, 0.05, 0.36, 0.36, 0xd32020, x, 1.48, 2.65);
-    box(g, 0.07, 0.18, 0.18, 0xfacc15, x, 1.48, 2.65, bas(0xfacc15));
-  });
+  const trim = darkTrimMat();
   /* Thanh đèn còi ưu tiên trên nóc cabin */
-  box(g, 1.32, 0.12, 0.36, 0x1f242d, 0, 2.62, 2.85);
-  const r = box(g, 0.52, 0.22, 0.36, 0xff2020, -0.38, 2.76, 2.85, bas(0xff2020));
-  const b = box(g, 0.52, 0.22, 0.36, 0x2068ff, 0.38, 2.76, 2.85, bas(0x2068ff));
+  rbox(g, 1.38, 0.08, 0.28, 0x1f242d, 0, 2.72, 2.86, 0.03, trim);
+  const r = rbox(g, 0.54, 0.18, 0.26, 0xff2020, -0.38, 2.82, 2.86, 0.04, lampGlowMat(0xff2020, 2.5));
+  const b = rbox(g, 0.54, 0.18, 0.26, 0x2068ff, 0.38, 2.82, 2.86, 0.04, lampGlowMat(0x2068ff, 2.5));
   g.userData.lights = [r, b];
   return g;
 }
@@ -266,7 +253,9 @@ function richRoad(g, seed = 10, opts = {}) {
   box(g, len, 0.16, 3.0, 0xc7ccd3, 0, 0.08, -(w / 2 + 1.5));
   if (!opts.noDash) dashX(g, 0, -len / 2 + 6, len / 2 - 6, opts.yellowCenter ? 0xf2c94c : 0xffffff, 5.2, 2.6);
   if (!opts.noBackdrop) {
-    applyBackdrop(g, seed, { zFar: w / 2 + 3.6, noRail: true, oneSide: true });
+    const bdOpts = { zFar: w / 2 + 3.6, noRail: true, oneSide: true };
+    if (opts.theme !== undefined) bdOpts.theme = opts.theme;
+    applyBackdrop(g, seed, bdOpts);
   }
 }
 
@@ -371,9 +360,9 @@ export const THEORY_TOPICS = [
       } else if (mode === '18') {
         k.hud('Mốc 18 tuổi: Học thẳng A1, A, B1, B và C1', 'top', 'info', 0.4, 99);
         [
-          [-8.2, moto({ col: 0xef4444 }), 2.4, 0x6366f1, 'A1 / A (Mô tô)', 2.8, 1.0],
-          [0, car(0x2563eb), 3.3, 0x22c55e, 'Hạng B (≤ 8 chỗ · ≤ 3,5t)', 2.9, 2.6],
-          [8.4, truck('box', 0x0d9488), 3.9, 0x0ea5e9, 'Hạng C1 (Tải 3,5–7,5t)', 4.2, 4.2]
+          [-8.8, moto({ col: 0xef4444 }), 2.3, 0x6366f1, 'A1 / A (Mô tô)', 2.8, 1.0],
+          [0, car(0x2563eb), 3.2, 0x22c55e, 'Hạng B (≤ 8 chỗ · ≤ 3,5t)', 2.9, 2.6],
+          [9.0, truck('box', 0x0d9488), 3.9, 0x0ea5e9, 'Hạng C1 (Tải 3,5–7,5t)', 4.2, 4.2]
         ].forEach(([x, v, r, col, lb, yh, t0]) => {
           pad(x, 0.6, r, col); v.position.set(x, 0.24, 0.6); g.add(v); spinners.push(v);
           k.pin(lb, x, yh, 0.6, 'info', t0, 99);
@@ -458,16 +447,16 @@ export const THEORY_TOPICS = [
       if (mode === 'all') {
         k.hud('3 nhóm phương tiện: Cơ giới · Thô sơ · Xe máy chuyên dùng', 'top', 'info', 0.3, 99);
         addLane(-5.7, 0x2563eb, [
-          [car(0x2563eb), -12.0, 0.95, 'Ô tô (Cơ giới)', 2.15, 0.9, 'info', 0],
-          [moped({ col: 0x0ea5e9 }), -1.5, 0.95, 'Xe gắn máy (Cơ giới)', 2.05, 1.7, 'info', 0]
+          [car(0x2563eb), -12.5, 0.72, 'Ô tô (Cơ giới)', 2.05, 0.9, 'info', 0],
+          [moped({ col: 0x0ea5e9 }), 0.2, 0.72, 'Xe gắn máy (Cơ giới)', 1.95, 1.7, 'info', 0]
         ]);
         addLane(0, 0x10b981, [
-          [bike(0x16a34a), -8.5, 0.78, 'Xe đạp (Thô sơ)', 2.10, 2.9, 'ok', 0],
-          [xichlo(), 1.5, 0.78, 'Xích lô (Thô sơ)', 2.10, 3.7, 'ok', 0.2]
+          [bike(0x16a34a), -6.4, 0.68, 'Xe đạp (Thô sơ)', 1.95, 2.9, 'ok', 0],
+          [xichlo(), 9.2, 0.68, 'Xích lô (Thô sơ)', 1.95, 3.7, 'ok', 0.2]
         ]);
         addLane(5.7, 0xf59e0b, [
-          [makeExcavator(), -11.2, 0.65, 'Máy xúc (Chuyên dùng)', 2.95, 4.9, 'warn', 0.45],
-          [makeTractor(), 1.2, 0.65, 'Máy kéo (Nông nghiệp)', 3.20, 5.7, 'warn', -0.25]
+          [makeExcavator(), -13.0, 0.65, 'Máy xúc (Chuyên dùng)', 2.55, 4.9, 'warn', 0.35],
+          [makeTractor(), 4.2, 0.65, 'Máy kéo (Nông nghiệp)', 2.65, 5.7, 'warn', -0.20]
         ]);
         k.hud('Quan sát tổng quan 3 làn phương tiện từ xa…', 'bot', 'dark', 0.4, 3.6);
         k.hud('Làn trên (Xanh): Xe cơ giới gồm ô tô, mô tô và cả XE GẮN MÁY', 'bot', 'info', 3.7, 7.6);
@@ -679,12 +668,12 @@ export const THEORY_TOPICS = [
       k.pin('Vạch dừng', stopX, sTopY, -11.4, 'no', 0.8, 99, { scale: 0.62 });
 
       const fleet = [
-        ...(mode === 'cam-oto' ? [{ name: 'Mô tô 2 bánh', fn: () => moto({ col: 0x22c55e }), frontZ: FRONT_Z.moto, sc: 1.0, z: -8.6, rank: -1, yOff: 2.4 }] : []),
-        { name: 'Ô tô con', fn: () => car(0x2563eb), frontZ: FRONT_Z.car, sc: 0.84, z: -5.6, rank: 0, yOff: 2.2 },
-        { name: 'Ô tô khách', fn: () => bus(0xd97706), frontZ: FRONT_Z.bus, sc: 0.72, z: -2.2, rank: 1, yOff: 3.1 },
-        { name: 'Ô tô tải', fn: () => truck('box', 0x0d9488), frontZ: FRONT_Z.truck, sc: 0.76, z: 1.3, rank: 2, yOff: 3.4 },
-        { name: 'Máy kéo', fn: () => makeTractor(), frontZ: FRONT_Z.tractor, sc: 0.86, z: 4.8, rank: 3, yOff: 3.3 },
-        { name: 'Đầu kéo moóc', fn: () => makeSemiTrailer(), frontZ: FRONT_Z.semi, sc: 0.74, z: 8.3, rank: 4, yOff: 3.4 }
+        ...(mode === 'cam-oto' ? [{ name: 'Mô tô 2 bánh', fn: () => moto({ col: 0x22c55e }), frontZ: FRONT_Z.moto, sc: 1.0, z: -8.6, rank: -1, yOff: 2.05, xOff: 0.4 }] : []),
+        { name: 'Ô tô con', fn: () => car(0x2563eb), frontZ: FRONT_Z.car, sc: 0.84, z: -5.6, rank: 0, yOff: 1.95, xOff: 1.1 },
+        { name: 'Ô tô khách', fn: () => bus(0xd97706), frontZ: FRONT_Z.bus, sc: 0.72, z: -2.2, rank: 1, yOff: 2.55, xOff: -2.4 },
+        { name: 'Ô tô tải', fn: () => truck('box', 0x0d9488), frontZ: FRONT_Z.truck, sc: 0.76, z: 1.3, rank: 2, yOff: 2.75, xOff: 1.5 },
+        { name: 'Máy kéo', fn: () => makeTractor(), frontZ: FRONT_Z.tractor, sc: 0.86, z: 4.8, rank: 3, yOff: 2.75, xOff: -1.6 },
+        { name: 'Đầu kéo moóc', fn: () => makeSemiTrailer(), frontZ: FRONT_Z.semi, sc: 0.74, z: 8.3, rank: 4, yOff: 2.90, xOff: -2.6 }
       ];
 
       /* Căn MŨI XE thẳng hàng tuyệt đối ở vạch xuất phát (-10.8) và vạch dừng đỏ (stopX - 0.35) */
@@ -702,9 +691,10 @@ export const THEORY_TOPICS = [
         g.add(v);
         /* Vạch kẻ làn mảnh giữa các xe */
         if (idx > 0) dashX(g, (f.z + fleet[idx - 1].z) / 2, -26, 26, 0x94a3b8, 5, 2.2, 0.1);
-        /* Nhãn ghim gọn trên đầu từng xe, đi theo xe khi xe chạy */
-        k.pin(f.name, xStart, f.yOff, f.z, 'dark', 0.5 + idx * 0.32, 8.6, { follow: v, yOff: f.yOff, scale: 0.62 });
-        k.pin(banned ? f.name + ' ✘' : f.name + ' ✔', xEnd, f.yOff, f.z, banned ? 'no' : 'ok', 8.6, 99, { follow: v, yOff: f.yOff, scale: 0.64 });
+        /* Nhãn ghim gọn trên đầu từng xe, so le theo xOff để Ô tô khách / Ô tô tải không bao giờ đè nhau hay chớp */
+        const xo = f.xOff || 0;
+        k.pin(f.name, xStart + xo, f.yOff, f.z, 'dark', 0.5 + idx * 0.32, 8.6, { follow: v, xOff: xo, yOff: f.yOff, scale: 0.60 });
+        k.pin(banned ? f.name + ' ✘' : f.name + ' ✔', xEnd + xo, f.yOff, f.z, banned ? 'no' : 'ok', 8.6, 99, { follow: v, xOff: xo, yOff: f.yOff, scale: 0.62 });
         return { v, z: f.z, xStart, xEnd, banned };
       });
 
@@ -944,11 +934,13 @@ export const THEORY_TOPICS = [
 
       if (mode === 'bien-dc') {
         richRoad(g, 61, { w: 14.0, noBackdrop: true });
-        [-2, 4, 10].forEach((x, i) => {
-          building(g, x, -13.5, 4.6, 5.5 + (i % 2) * 2.5, 4.8, [0xf3d5a5, 0xe8b4a0, 0xc7dec0][i]);
+        /* Khu dân cư nằm GỌN hoàn toàn giữa biển R.420 (-7.2) và biển R.421 (+11.4), không lố ra ngoài */
+        [-2.8, 2.1, 7.0].forEach((x, i) => {
+          building(g, x, -13.5, 4.0, 5.2 + (i % 2) * 2.2, 4.4, [0xebd4b0, 0xd9b8a6, 0xcad9e8][i]);
           lamp(g, x, -9.0, PI / 2);
         });
-        [-22, -16, -11, 18, 24].forEach(x => tree(g, x, -10.8, 1.15));
+        /* Ngoài 2 biển chỉ có cây xanh thoáng đãng, không có nhà phố */
+        [-22, -16, -11.2, 15.8, 21.5].forEach(x => tree(g, x, -11.4, 1.12));
         const s1 = plantRealSign(g, 'urbanStart', -7.2, -8.2, { maxW: 2.5, maxH: 2.2, poleH: 2.2 });
         const s2 = plantRealSign(g, 'urbanEnd', 11.4, -8.2, { maxW: 2.5, maxH: 2.2, poleH: 2.2 });
         mark(g, -7.2, 0, 0.25, 13.8, 0x3b82f6, 0.05);
@@ -958,7 +950,7 @@ export const THEORY_TOPICS = [
         k.hud('Nhận diện 2 biển báo khu đông dân cư: R.420 & R.421', 'top', 'info', 0.3, 99);
         k.pin('R.420 Bắt đầu KĐDC', -7.2, (s1?.userData.topY || 4.6) + 0.85, -8.2, 'warn', 0.9, 99, { scale: 0.66 });
         k.pin('R.421 Hết KĐDC', 11.4, (s2?.userData.topY || 4.6) + 0.85, -8.2, 'ok', 2.2, 99, { scale: 0.66 });
-        k.pin('Xe con', -16, 2.4, 3.2, 'info', 1.2, 99, { follow: c, yOff: 2.4, scale: 0.6 });
+        k.pin('Xe con', -16, 2.3, 3.2, 'info', 1.2, 99, { follow: c, yOff: 2.3, scale: 0.6 });
         k.hud('Gặp biển R.420 (vào phố): Giảm còn tối đa 50–60 km/h', 'bot', 'warn', 2.5, 7.4);
         k.hud('Qua biển R.421 (gạch chéo đỏ): Ra ngoài KĐDC, áp dụng mốc 50–90 km/h', 'bot', 'ok', 7.5, 99);
         return {
@@ -976,35 +968,42 @@ export const THEORY_TOPICS = [
         const isDoi = (subMode || 'doi') === 'doi';
         richRoad(g, 62, { w: 14.8, noDash: true, noBackdrop: true });
         [-14, -7, 0, 7, 14].forEach((x, i) => {
-          building(g, x, -13.6, 5.2, 6.0 + (i % 3) * 2.2, 5.0, [0xebd4b0, 0xd9b8a6, 0xcad9e8][i % 3]);
+          building(g, x, -13.6, 5.0, 5.8 + (i % 3) * 2.0, 4.8, [0xebd4b0, 0xd9b8a6, 0xcad9e8][i % 3]);
           lamp(g, x, -9.0, PI / 2);
         });
         const s1 = plantRealSign(g, 'urbanStart', -12.5, -8.2, { maxW: 2.3, maxH: 2.0, poleH: 2.2 });
         if (isDoi) {
           box(g, 150, 0.34, 0.9, 0x94a3b8, 0, 0.17, 0);
-          for (let x = -30; x <= 30; x += 6) sph(g, 0.42, 0x16a34a, x, 0.52, 0);
+          for (let x = -30; x <= 30; x += 5) sph(g, 0.38, 0x2d6a36, x, 0.48, 0);
           dashX(g, 3.7, -70, 70, 0xffffff, 5, 2.4);
           dashX(g, -3.7, -70, 70, 0xffffff, 5, 2.4);
         } else {
           dashX(g, 0, -70, 70, 0xf2c94c, 5, 2.5);
         }
-        const c = car(0x2563eb), m = moto({ col: 0xf97316 });
-        c.rotation.y = PI / 2; m.rotation.y = PI / 2;
-        c.position.set(-10, 0, isDoi ? 2.1 : 3.2); m.position.set(2, 0, 5.2);
-        g.add(c, m);
-        movers.push({ o: c, z: isDoi ? 2.1 : 3.2, x0: -10, sp: isDoi ? 3.2 : 2.6 });
-        movers.push({ o: m, z: 5.2, x0: 2, sp: isDoi ? 3.2 : 2.6 });
+        const c = car(0x2563eb), m = moto({ col: 0xf97316 }), opp = car(0x64748b);
+        c.rotation.y = PI / 2; m.rotation.y = PI / 2; opp.rotation.y = -PI / 2;
+        c.position.set(-10, 0, isDoi ? 2.1 : 2.6); m.position.set(2, 0, 5.2);
+        opp.position.set(12, 0, isDoi ? -3.6 : -3.4);
+        g.add(c, m, opp);
+        movers.push({ o: c, z: isDoi ? 2.1 : 2.6, x0: -10, sp: isDoi ? 3.2 : 2.6, dir: 1 });
+        movers.push({ o: m, z: 5.2, x0: 2, sp: isDoi ? 3.2 : 2.6, dir: 1 });
+        movers.push({ o: opp, z: isDoi ? -3.6 : -3.4, x0: 12, sp: 2.8, dir: -1 });
 
-        k.hud(isDoi ? 'TRONG KĐDC · Đường đôi / 1 chiều ≥ 2 làn: Tối đa 60 km/h' : 'TRONG KĐDC · Đường 2 chiều / 1 làn: Tối đa 50 km/h', 'top', 'ok', 0.3, 99);
+        k.hud(isDoi ? 'TRONG KĐDC · Đường đôi (có dải phân cách giữa): Tối đa 60 km/h' : 'TRONG KĐDC · Đường 2 chiều (vạch tim vàng, không phân cách): Tối đa 50 km/h', 'top', 'ok', 0.3, 99);
         k.pin('R.420 KĐDC', -12.5, (s1?.userData.topY || 4.4) + 0.85, -8.2, 'warn', 0.9, 99, { scale: 0.62 });
-        k.pin(isDoi ? 'Ô tô: ≤ 60 km/h' : 'Ô tô: ≤ 50 km/h', -10, 2.4, isDoi ? 2.1 : 3.2, 'ok', 1.4, 99, { follow: c, yOff: 2.4, scale: 0.64 });
-        k.pin(isDoi ? 'Mô tô: ≤ 60 km/h' : 'Mô tô: ≤ 50 km/h', 2, 2.4, 5.2, 'info', 2.2, 99, { follow: m, yOff: 2.4, scale: 0.64 });
+        k.pin(isDoi ? 'Ô tô: ≤ 60 km/h' : 'Ô tô: ≤ 50 km/h', -10, 2.3, isDoi ? 2.1 : 2.6, 'ok', 1.4, 99, { follow: c, yOff: 2.3, scale: 0.64 });
+        k.pin(isDoi ? 'Mô tô: ≤ 60 km/h' : 'Mô tô: ≤ 50 km/h', 2, 2.3, 5.2, 'info', 2.2, 99, { follow: m, yOff: 2.3, scale: 0.64 });
         k.hud('Áp dụng chung cho mọi xe cơ giới trong khu đông dân cư (trừ xe gắn máy 40 km/h)', 'bot', 'info', 3.4, 99);
         return {
           cam: [0, 11.4, 25.8, 0, 1.8, -1], zf: 0.98, dur: 14,
           update(t) {
             const mvT = Math.max(0, t - 2.4);
-            movers.forEach(mv => { mv.o.position.set(((mv.x0 + mvT * mv.sp + 22) % 44) - 22, 0, mv.z); });
+            movers.forEach(mv => {
+              const raw = mv.dir > 0
+                ? (((mv.x0 + mvT * mv.sp + 22) % 44) - 22)
+                : (22 - (((22 - mv.x0 + mvT * mv.sp) % 44)));
+              mv.o.position.set(raw, 0, mv.z);
+            });
             k.upd(t);
           }
         };
@@ -1013,61 +1012,77 @@ export const THEORY_TOPICS = [
       if (mode === 'ngoai-dc') {
         const grp = subMode || 'n1';
         ground(g);
-        asphalt(g, 0, -5.6, 160, 7.2);
-        box(g, 160, 0.34, 0.72, 0x94a3b8, 0, 0.17, -9.0);
-        for (let x = -30; x <= 30; x += 6) sph(g, 0.36, 0x16a34a, x, 0.46, -9.0);
-        dashX(g, -5.6, -70, 70, 0xffffff, 5, 2.4);
-        box(g, 160, 0.14, 3.2, 0x4f9141, 0, 0.07, -0.3);
-        asphalt(g, 0, 5.0, 160, 7.2);
-        dashX(g, 5.0, -70, 70, 0xf2c94c, 5, 2.4);
-        applyBackdrop(g, 63, { zFar: 11.8, noRail: true, oneSide: true });
-        const sEnd = plantRealSign(g, 'urbanEnd', -14.2, -10.6, { maxW: 2.3, maxH: 2.0, poleH: 2.2 });
+        /* ĐƯỜNG TRÊN: ĐƯỜNG ĐÔI thực thụ — 2 phần đường ngược chiều tách biệt bởi DẢI PHÂN CÁCH CỨNG + CÂY XANH ở giữa (z = -6.7) */
+        asphalt(g, 0, -9.2, 160, 4.2);
+        asphalt(g, 0, -4.1, 160, 4.4);
+        mark(g, 0, -11.15, 160, 0.14, 0xffffff, 0.045);
+        mark(g, 0, -2.05, 160, 0.14, 0xffffff, 0.045);
+        box(g, 160, 0.36, 0.92, 0x94a3b8, 0, 0.18, -6.7);
+        for (let x = -34; x <= 34; x += 4.2) sph(g, 0.36, 0x2d6a36, x, 0.48, -6.7);
+        /* Dải cỏ ngăn cách giữa 2 tuyến đường mô phỏng */
+        box(g, 160, 0.12, 3.6, 0x4c7b35, 0, 0.06, -0.1);
+        /* ĐƯỜNG DƯỚI: ĐƯỜNG 2 CHIỀU KHÔNG CÓ DẢI PHÂN CÁCH — 1 mặt đường chung, vạch tim vàng nét đứt ở giữa (z = 5.4) */
+        asphalt(g, 0, 5.4, 160, 7.6);
+        mark(g, 0, 1.75, 160, 0.14, 0xffffff, 0.045);
+        mark(g, 0, 9.05, 160, 0.14, 0xffffff, 0.045);
+        dashX(g, 5.4, -70, 70, 0xf2c94c, 5, 2.4);
+        /* Bối cảnh NGOÀI khu đông dân cư: đồng quê thoáng đãng (theme 1), TUYỆT ĐỐI không có nhà cao tầng */
+        applyBackdrop(g, 63, { zFar: 13.8, noRail: true, oneSide: true, theme: 1 });
+        const sEnd = plantRealSign(g, 'urbanEnd', -15.5, -12.4, { maxW: 2.3, maxH: 2.0, poleH: 2.2 });
 
         const specs = {
-          n1: { title: 'Ngoài KĐDC · Nhóm 1 (Ô tô con · ≤ 30 chỗ · Tải ≤ 3,5t)', vDoi: 90, v2c: 80, makeA: () => car(0x2563eb), makeB: () => car(0x0ea5e9), yA: 2.4, yB: 2.4 },
-          n2: { title: 'Ngoài KĐDC · Nhóm 2 (Khách > 30 chỗ · Tải > 3,5t)', vDoi: 80, v2c: 70, makeA: () => bus(0xd97706), makeB: () => truck('box', 0x0d9488), yA: 3.4, yB: 3.5 },
-          n3: { title: 'Ngoài KĐDC · Nhóm 3 (Buýt · Đầu kéo SMRM · Mô tô)', vDoi: 70, v2c: 60, makeA: () => makeSemiTrailer(), makeB: () => moto({ col: 0xef4444 }), yA: 3.6, yB: 2.4 },
-          n4: { title: 'Ngoài KĐDC · Nhóm 4 (Kéo rơ moóc · Trộn bê tông · Xi téc)', vDoi: 60, v2c: 50, makeA: () => makeSemiTrailer(), makeB: () => makeTanker(), yA: 3.6, yB: 3.4 }
+          n1: { title: 'Ngoài KĐDC · Nhóm 1 (Ô tô con · ≤ 30 chỗ · Tải ≤ 3,5t)', vDoi: 90, v2c: 80, makeA: () => car(0x2563eb), makeB: () => car(0x0ea5e9), yA: 2.3, yB: 2.3 },
+          n2: { title: 'Ngoài KĐDC · Nhóm 2 (Khách > 30 chỗ · Tải > 3,5t)', vDoi: 80, v2c: 70, makeA: () => bus(0xd97706), makeB: () => truck('box', 0x0d9488), yA: 3.1, yB: 3.2 },
+          n3: { title: 'Ngoài KĐDC · Nhóm 3 (Buýt · Đầu kéo SMRM · Mô tô)', vDoi: 70, v2c: 60, makeA: () => makeSemiTrailer(), makeB: () => moto({ col: 0xef4444 }), yA: 3.3, yB: 2.3 },
+          n4: { title: 'Ngoài KĐDC · Nhóm 4 (Kéo rơ moóc · Trộn bê tông · Xi téc)', vDoi: 60, v2c: 50, makeA: () => makeSemiTrailer(), makeB: () => makeTanker(), yA: 3.3, yB: 3.2 }
         };
         const sp = specs[grp] || specs.n1;
         const vTop = sp.makeA(), vBot = sp.makeB();
-        vTop.scale.setScalar(0.8); vBot.scale.setScalar(0.82);
+        vTop.scale.setScalar(0.76); vBot.scale.setScalar(0.80);
         vTop.rotation.y = PI / 2; vBot.rotation.y = PI / 2;
-        vTop.position.set(-8, 0, -4.0); vBot.position.set(-10, 0, 6.4);
-        g.add(vTop, vBot);
+        vTop.position.set(-8, 0, -4.1); vBot.position.set(-10, 0, 7.2);
+        /* Xe đi ngược chiều ở cả 2 đường để thấy rõ: đường trên có dải phân cách cứng chắn giữa, đường dưới chỉ có vạch vàng */
+        const oppTop = car(0x64748b), oppBot = car(0x475569);
+        oppTop.scale.setScalar(0.76); oppBot.scale.setScalar(0.78);
+        oppTop.rotation.y = -PI / 2; oppBot.rotation.y = -PI / 2;
+        oppTop.position.set(11, 0, -9.2); oppBot.position.set(14, 0, 3.5);
+        g.add(vTop, vBot, oppTop, oppBot);
 
         k.hud(sp.title, 'top', 'info', 0.3, 99);
-        k.pin('R.421 Hết KĐDC', -14.2, (sEnd?.userData.topY || 4.4) + 0.85, -10.6, 'ok', 0.8, 99, { scale: 0.6 });
-        k.pin(`Đường đôi: ${sp.vDoi} km/h`, -8, sp.yA, -4.0, 'ok', 1.2, 99, { follow: vTop, yOff: sp.yA, scale: 0.66 });
-        k.pin(`Đường 2 chiều: ${sp.v2c} km/h`, -10, sp.yB, 6.4, 'warn', 2.4, 99, { follow: vBot, yOff: sp.yB, scale: 0.66 });
+        k.pin('R.421 Hết KĐDC', -15.5, (sEnd?.userData.topY || 4.4) + 0.85, -12.4, 'ok', 0.8, 99, { scale: 0.6 });
+        k.pin(`Đường đôi (có phân cách): ${sp.vDoi} km/h`, -8, sp.yA, -4.1, 'ok', 1.2, 99, { follow: vTop, yOff: sp.yA, scale: 0.64 });
+        k.pin(`Đường 2 chiều (vạch vàng): ${sp.v2c} km/h`, -10, sp.yB, 7.2, 'warn', 2.4, 99, { follow: vBot, yOff: sp.yB, scale: 0.64 });
         k.hud(`Mẹo: Đường đôi (${sp.vDoi}) − 10 km/h = Đường 2 chiều (${sp.v2c} km/h)`, 'bot', 'ok', 3.6, 99);
 
         return {
-          cam: [0, 14.2, 28.5, 0, 1.4, -0.4], zf: 0.98, dur: 15,
+          cam: [0, 15.8, 30.8, 0, 1.2, -0.6], zf: 0.98, dur: 15,
           update(t) {
             const mvT = Math.max(0, t - 2.4);
-            vTop.position.set(((-8 + mvT * (sp.vDoi / 20) + 22) % 44) - 22, 0, -4.0);
-            vBot.position.set(((-10 + mvT * (sp.v2c / 20) + 22) % 44) - 22, 0, 6.4);
+            vTop.position.set(((-8 + mvT * (sp.vDoi / 20) + 22) % 44) - 22, 0, -4.1);
+            vBot.position.set(((-10 + mvT * (sp.v2c / 20) + 22) % 44) - 22, 0, 7.2);
+            oppTop.position.set(22 - (((11 + mvT * 3.4) % 44)), 0, -9.2);
+            oppBot.position.set(22 - (((8 + mvT * 3.0) % 44)), 0, 3.5);
             k.upd(t);
           }
         };
       }
 
       const isCT = (subMode || 'ct') === 'ct';
-      richRoad(g, 64, { w: 15.2, noDash: true });
+      /* Cao tốc / quốc lộ ngoài phố: dùng bối cảnh đồi núi thoáng (theme 9), không có nhà đô thị */
+      richRoad(g, 64, { w: 15.2, noDash: true, theme: 9 });
       if (isCT) {
-        box(g, 150, 0.5, 0.65, 0xb9bec6, 0, 0.25, 0);
+        box(g, 150, 0.52, 0.68, 0xa8b0ba, 0, 0.26, 0);
         dashX(g, 3.8, -70, 70, 0xffffff, 5, 2.5);
         dashX(g, -3.8, -70, 70, 0xffffff, 5, 2.5);
         const sHw = plantRealSign(g, 'hwLanes', -11.0, -8.8, { maxW: 2.8, maxH: 2.5, poleH: 2.3 });
-        const c1 = car(0x2563eb), c2 = car(0x10b981);
-        c1.rotation.y = PI / 2; c2.rotation.y = PI / 2;
-        c1.position.set(-10, 0, 2.0); c2.position.set(-4, 0, 5.4);
-        g.add(c1, c2);
+        const c1 = car(0x2563eb), c2 = car(0x10b981), oppHw = car(0x64748b);
+        c1.rotation.y = PI / 2; c2.rotation.y = PI / 2; oppHw.rotation.y = -PI / 2;
+        c1.position.set(-10, 0, 2.0); c2.position.set(-4, 0, 5.4); oppHw.position.set(12, 0, -3.8);
+        g.add(c1, c2, oppHw);
         k.hud('ĐƯỜNG CAO TỐC: Tối đa 120 km/h · Tối thiểu 60 km/h', 'top', 'ok', 0.3, 99);
         k.pin('Biển cao tốc', -11.0, (sHw?.userData.topY || 4.8) + 0.85, -8.8, 'info', 0.9, 99, { scale: 0.62 });
-        k.pin('Làn nhanh ≤ 120', -10, 2.4, 2.0, 'ok', 1.4, 99, { follow: c1, yOff: 2.4, scale: 0.64 });
-        k.pin('Làn ngoài ≥ 60', -4, 2.4, 5.4, 'info', 2.2, 99, { follow: c2, yOff: 2.4, scale: 0.64 });
+        k.pin('Làn nhanh ≤ 120', -10, 2.3, 2.0, 'ok', 1.4, 99, { follow: c1, yOff: 2.3, scale: 0.64 });
+        k.pin('Làn ngoài ≥ 60', -4, 2.3, 5.4, 'info', 2.2, 99, { follow: c2, yOff: 2.3, scale: 0.64 });
         k.hud('Không vượt tốc độ tối đa ghi trên biển báo (≤ 120) và không đi chậm hơn 60 km/h', 'bot', 'info', 3.4, 99);
         return {
           cam: [0, 11.8, 26.0, 0, 1.8, -1], zf: 0.98, dur: 14,
@@ -1075,6 +1090,7 @@ export const THEORY_TOPICS = [
             const mvT = Math.max(0, t - 2.4);
             c1.position.set(((-10 + mvT * 5.2 + 22) % 44) - 22, 0, 2.0);
             c2.position.set(((-4 + mvT * 3.4 + 22) % 44) - 22, 0, 5.4);
+            oppHw.position.set(22 - (((10 + mvT * 4.4) % 44)), 0, -3.8);
             k.upd(t);
           }
         };
@@ -1132,7 +1148,8 @@ export const THEORY_TOPICS = [
 
       if (mode === 'truoc-r301a') {
         const s = plantRealSign(g, 'dirS', 6.6, 8.2, { rotY: 0.4, maxW: 2.3, maxH: 2.3, poleH: 2.3 });
-        ring(g, 6.6, 8.2, 1.45, 0x2563eb, 0.06);
+        ring(g, 6.6, 8.2, 1.55, 0x2563eb, 0.06);
+        glow(g, 5.4, 4.2, 2.3, 8.2, 0x38bdf8, 0.05);
         flatArrow(g, [[2.3, 10], [2.3, -12]], 0x22c55e);
         k.hud('Biển R.301a đặt TRƯỚC ngã tư → Hiệu lực ở giao lộ phía SAU biển', 'top', 'info', 0.3, 99);
         k.pin('R.301a (Đặt TRƯỚC)', 6.6, (s?.userData.topY || 4.7) + 0.85, 8.2, 'info', 0.9, 99, { scale: 0.64 });
@@ -1140,17 +1157,20 @@ export const THEORY_TOPICS = [
         k.hud('Tại ngã tư phía trước, xe CHỈ ĐƯỢC đi thẳng ✔', 'bot', 'ok', 3.4, 99);
       } else if (mode === 'truoc-r301f') {
         const s = plantRealSign(g, 'dirSL', 6.6, 8.2, { rotY: 0.4, maxW: 2.3, maxH: 2.3, poleH: 2.3 });
-        ring(g, 6.6, 8.2, 1.45, 0x2563eb, 0.06);
+        ring(g, 6.6, 8.2, 1.55, 0x2563eb, 0.06);
+        glow(g, 5.4, 4.2, 2.3, 8.2, 0x38bdf8, 0.05);
         flatArrow(g, [[2.3, 10], [2.3, -12]], 0x22c55e);
         flatArrow(g, [[2.3, 10], [2.3, 1.2], [-2.0, -2.3], [-12, -2.3]], 0x22c55e);
+        flatArrow(g, [[2.3, 7.2], [2.3, 1.5], [0, -0.4], [-2.3, 1.5], [-2.3, 8.8]], 0x38bdf8);
         keys = [[0, 2.3, 13.5], [3.0, 2.3, 13.5], [6.2, 2.3, 1.2], [7.6, -1.8, -2.3], [11.5, -18, -2.3]];
-        k.hud('Biển R.301f đặt TRƯỚC ngã tư → Được đi thẳng, rẽ trái (hoặc quay đầu)', 'top', 'info', 0.3, 99);
+        k.hud('Biển R.301f đặt TRƯỚC ngã tư → Được đi thẳng, rẽ trái và quay đầu', 'top', 'info', 0.3, 99);
         k.pin('R.301f (Đặt TRƯỚC)', 6.6, (s?.userData.topY || 4.7) + 0.85, 8.2, 'info', 0.9, 99, { scale: 0.64 });
-        k.pin('Thẳng / Rẽ trái ✔', 2.3, 2.5, 13.5, 'ok', 2.2, 99, { follow: c, yOff: 2.5, scale: 0.64 });
+        k.pin('Thẳng / Rẽ trái / Quay đầu ✔', 2.3, 2.5, 13.5, 'ok', 2.2, 99, { follow: c, yOff: 2.5, scale: 0.64 });
         k.hud('Đặt TRƯỚC ngã tư nên áp dụng ngay tại ngã tư phía trước (cấm rẽ phải)', 'bot', 'ok', 3.4, 99);
       } else {
         const s = plantRealSign(g, 'dirLR', 6.6, -8.2, { rotY: 0.35, maxW: 2.3, maxH: 2.45, poleH: 2.3 });
-        ring(g, 6.6, -8.2, 1.5, 0xf59e0b, 0.06);
+        ring(g, 6.6, -8.2, 1.6, 0xf59e0b, 0.06);
+        glow(g, 5.4, 4.2, 2.3, -8.2, 0xf59e0b, 0.05);
         flatArrow(g, [[2.3, 10], [2.3, 1.2], [-2.0, -2.3], [-12, -2.3]], 0x22c55e);
         flatArrow(g, [[2.3, 10], [2.3, 3.8], [4.6, 2.3], [12, 2.3]], 0x22c55e);
         flatArrow(g, [[2.3, 3.5], [2.3, -6]], 0xef4444);
@@ -1162,7 +1182,7 @@ export const THEORY_TOPICS = [
         k.hud('Quan sát vị trí biển nằm SAU ngã tư: Xe chỉ được rẽ Trái/Phải trước biển ✔', 'bot', 'ok', 3.4, 99);
       }
       return {
-        cam: [18.5, 20.5, 24.5, 0, 1.4, 0], zf: 0.98, dur: 14,
+        cam: [18.8, 21.0, 25.5, 0.4, 1.4, 0], zf: 0.98, dur: 14,
         update(t) {
           follow(c, keys, t, 0, false);
           k.upd(t);
@@ -1451,21 +1471,26 @@ export const THEORY_TOPICS = [
         const s1 = plantRealSign(g, 'noLam', -8.0, -8.6, { maxW: 2.3, maxH: 2.3, poleH: 2.2 });
         const s2 = plantRealSign(g, 'noXichLoMay', 0, -8.6, { maxW: 2.3, maxH: 2.3, poleH: 2.2 });
         const s3 = plantRealSign(g, 'noXichLo', 8.0, -8.6, { maxW: 2.3, maxH: 2.3, poleH: 2.2 });
-        const m3 = moto3(), xl = xichlo();
-        m3.rotation.y = PI / 2; xl.rotation.y = PI / 2;
-        m3.position.set(-4.5, 0, 3.4); xl.position.set(5.5, 0, 3.4);
-        g.add(m3, xl);
+        const vLam = xelam(), vXlm = xeloimay(), vXl = xichlo();
+        [vLam, vXlm, vXl].forEach(v => { v.rotation.y = PI / 2; g.add(v); });
+        vLam.position.set(-8.0, 0, 3.2);
+        vXlm.position.set(0.0, 0, 3.2);
+        vXl.position.set(8.0, 0, 3.2);
         k.hud('3 biển cấm riêng biệt: Xe lam · Xích lô máy · Xích lô đạp (Câu 333)', 'top', 'info', 0.3, 99);
-        k.pin('1. Cấm xe lam', -8.0, (s1?.userData.topY || 4.6) + 0.85, -8.6, 'no', 0.9, 99, { scale: 0.62 });
-        k.pin('2. Cấm xích lô máy', 0, (s2?.userData.topY || 4.6) + 0.85, -8.6, 'warn', 2.0, 99, { scale: 0.62 });
-        k.pin('3. Cấm xích lô đạp', 8.0, (s3?.userData.topY || 4.6) + 0.85, -8.6, 'info', 3.1, 99, { scale: 0.62 });
-        k.hud('Nhìn đúng hình phương tiện vẽ trên mặt biển để chọn đáp án chính xác', 'bot', 'ok', 4.4, 99);
+        k.pin('1. Cấm xe lam', -8.0, (s1?.userData.topY || 4.6) + 0.85, -8.6, 'no', 0.8, 99, { scale: 0.62 });
+        k.pin('2. Cấm xích lô máy', 0, (s2?.userData.topY || 4.6) + 0.85, -8.6, 'warn', 1.8, 99, { scale: 0.62 });
+        k.pin('3. Cấm xích lô đạp', 8.0, (s3?.userData.topY || 4.6) + 0.85, -8.6, 'info', 2.8, 99, { scale: 0.62 });
+        k.pin('Xe lam', -8.0, 2.75, 3.2, 'no', 1.1, 99, { follow: vLam, yOff: 2.75, scale: 0.60 });
+        k.pin('Xích lô máy', 0.0, 2.55, 3.2, 'warn', 2.1, 99, { follow: vXlm, yOff: 2.55, scale: 0.60 });
+        k.pin('Xích lô đạp', 8.0, 2.55, 3.2, 'info', 3.1, 99, { follow: vXl, yOff: 2.55, scale: 0.60 });
+        k.hud('Nhìn đúng hình phương tiện vẽ trên mặt biển để chọn đáp án chính xác', 'bot', 'ok', 4.2, 99);
         return {
-          cam: [0, 11.4, 26.5, 0, 2.2, -1.5], zf: 0.98, dur: 14,
+          cam: [0, 11.6, 27.2, 0, 2.1, -1.4], zf: 0.98, dur: 14,
           update(t) {
             const mvT = Math.max(0, t - 2.4);
-            m3.position.x = -4.5 + Math.sin(mvT * 0.9) * 1.3;
-            xl.position.x = 5.5 + Math.sin(mvT * 0.9 + 1) * 1.3;
+            vLam.position.x = -8.0 + Math.sin(mvT * 0.85) * 1.1;
+            vXlm.position.x = 0.0 + Math.sin(mvT * 0.85 + 1.0) * 1.1;
+            vXl.position.x = 8.0 + Math.sin(mvT * 0.85 + 2.0) * 1.1;
             k.upd(t);
           }
         };

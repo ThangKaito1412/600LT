@@ -12,7 +12,7 @@ export const S = {};
   k.T('Dùng tay cầm điện thoại khi lái xe ✘ BỊ CẤM → đáp án 1', 0, 6.4, 3.6, 'no', 11, 0.5, 6); k.T('Chở người trên thùng xe hàng: chỉ ĐƯỢC phép khi cứu nạn, thiên tai, dịch bệnh, nhiệm vụ khẩn cấp ⚠', 0, 6.4, -3.6, 'warn', 13, 6.5, 12);
   return { cam: [-7, 9.5, 20, 0, 1, 2], dur: 12, update(t) { follow(c, [[0, -34, 3.6], [6, 26, 3.6]], t, 0, false); ph.visible = true; c.visible = t < 6.2; tr.visible = t >= 6.2; follow(tr, [[6.2, -50, -3.6], [12, 40, -3.6]], t, 0, false); k.upd(t); } }; };
 
-/* 53 */ S[53] = g => stationsScene(g, { xs: [-30, 0, 30], act: 'over', lead: true, props: [P.bridge, (g2, x) => { asphalt(g2, x, 0, 14, 120); }, P.rail], texts: ['Cầu hẹp có một làn đường: CẤM vượt', 'Nơi đường giao nhau: CẤM vượt', 'Giao cắt cùng mức với đường sắt: CẤM vượt'], final: 'Cả khi gặp xe ưu tiên → đáp án 1', good: -1 });
+/* 53 */ S[53] = g => stationsScene(g, { xs: [-30, 0, 30], act: 'over', lead: true, props: [P.bridge, (g2, x) => { asphalt(g2, x, 0, 14, 120); box(g2, 14, 0.22, 18, 0x3a3e45, x, 0.09, 0); }, P.rail], texts: ['Cầu hẹp có một làn đường: CẤM vượt', 'Nơi đường giao nhau: CẤM vượt', 'Giao cắt cùng mức với đường sắt: CẤM vượt'], final: 'Cả khi gặp xe ưu tiên → đáp án 1', good: -1 });
 function stationsScene(g, spec) {
   const clearBands = [];
   (spec.props || []).forEach((fn, i) => {

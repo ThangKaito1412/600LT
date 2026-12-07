@@ -1,6 +1,7 @@
 import * as K from './kit.js';
 import { kit, env } from './sc_a.js';
 import { policeCar } from './sc_c.js';
+import { carPaint, autoGlass, chromeMat, alloyMat, darkTrimMat, matteMetal, lampGlowMat, addContactShadow, addLicensePlate, buildExtrudedProfile } from './pbr.js';
 const { THREE, PI, lerp, seg, ss, clamp, M, box, rbox, cyl, sph, car, truck, bus, moto, bike, person, police, walk, follow, tree, building, lamp, sign, asphalt, mark, dashX, dashZ, solidX, curb, glow, ring, median, barrierRail, xichlo, wheelchair, cow, zebra, cone, board, trafficLight, bas, tex, blink } = K;
 export { policeCar };
 export const road = (g, o = {}) => { env(g, o); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6); };
@@ -36,28 +37,81 @@ export const night = g => {
   return sky;
 };
 export function ambulance() {
-  const c = car(0xfafcff, { len: 4.6 });
-  rbox(c, 1.86, 0.78, 2.75, 0xfafcff, 0, 1.32, -0.38, 0.12);
-  box(c, 1.88, 0.14, 4.4, 0xd32020, 0, 0.76, 0);
-  [-0.95, 0.95].forEach(x => {
-    box(c, 0.04, 0.46, 0.14, 0xd32020, x, 1.34, -0.4);
-    box(c, 0.04, 0.14, 0.46, 0xd32020, x, 1.34, -0.4);
+  /* Modern high-roof Vietnamese ambulance van (Ford Transit / Solati style) */
+  const g = new THREE.Group();
+  const white = carPaint(0xf8fafc);
+  const red = carPaint(0xdc2626);
+  const trim = darkTrimMat();
+  const chrome = chromeMat();
+  const gls = autoGlass(0x16263a, 0.86);
+
+  addContactShadow(g, 2.38, 5.15, 0, 0, 0.88);
+  const pts = [
+    [-2.30, 0.34], [2.26, 0.32], [2.32, 0.56], [2.26, 1.04],
+    [1.82, 1.24], [1.34, 2.02], [1.02, 2.16], [-2.18, 2.16], [-2.32, 2.02], [-2.32, 0.48]
+  ];
+  const geo = buildExtrudedProfile(pts, 1.94, 0.08);
+  geo.rotateY(-PI / 2);
+  const body = new THREE.Mesh(geo, white);
+  body.position.set(0, 1.24, 0); body.castShadow = true; body.receiveShadow = true; g.add(body);
+
+  /* Panoramic front windshield + cab side windows + frosted medical bay rear windows */
+  const ws = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.72, 0.08), gls);
+  ws.position.set(0, 1.56, 1.62); ws.rotation.x = -0.52; g.add(ws);
+  [-0.98, 0.98].forEach(x => {
+    box(g, 0.04, 0.62, 0.95, 0x16263a, x, 1.56, 1.05, gls);
+    box(g, 0.04, 0.56, 1.85, 0x263e58, x, 1.58, -0.78, autoGlass(0x284360, 0.72));
+    /* Bold reflective red ambulance stripe & 3D red cross emblem */
+    box(g, 0.035, 0.16, 4.35, 0xdc2626, x, 0.86, -0.02, red);
+    box(g, 0.04, 0.46, 0.14, 0xdc2626, x, 1.48, -0.78, red);
+    box(g, 0.04, 0.14, 0.46, 0xdc2626, x, 1.48, -0.78, red);
+    /* Wing mirrors */
+    const s = x > 0 ? 1 : -1;
+    box(g, 0.14, 0.24, 0.10, 0x1e2228, x + s * 0.08, 1.32, 1.44, trim);
   });
-  box(c, 0.44, 0.04, 0.14, 0xd32020, 0, 0.99, 1.55);
-  box(c, 0.14, 0.04, 0.44, 0xd32020, 0, 0.99, 1.55);
-  const r = box(c, 0.48, 0.18, 0.32, 0xff2020, -0.32, 1.8, 0.45, bas(0xff2020));
-  const b = box(c, 0.48, 0.18, 0.32, 0x2068ff, 0.32, 1.8, 0.45, bas(0x2068ff));
-  c.userData.lights = [r, b]; return c;
+  /* Front hood red cross, grille, LED headlights & plate */
+  box(g, 0.42, 0.04, 0.12, 0xdc2626, 0, 1.19, 1.98, red);
+  box(g, 0.12, 0.04, 0.42, 0xdc2626, 0, 1.19, 1.98, red);
+  box(g, 1.05, 0.30, 0.08, 0x1e2228, 0, 0.78, 2.30, trim);
+  box(g, 1.86, 0.24, 0.14, 0x242932, 0, 0.44, 2.30, trim);
+  [-0.72, 0.72].forEach(x => box(g, 0.34, 0.16, 0.08, 0xfff8cc, x, 0.84, 2.32, lampGlowMat(0xfff8cc, 1.45)));
+  [-0.76, 0.76].forEach(x => box(g, 0.22, 0.46, 0.08, 0xdc2626, x, 0.96, -2.33, lampGlowMat(0xdc2626, 0.95)));
+  addLicensePlate(g, '30E-115.01', 0, 0.48, 2.38, 0, 0.48, 0.13);
+
+  /* Aerodynamic roof LED rescue lightbar */
+  rbox(g, 1.28, 0.08, 0.28, 0x1e2228, 0, 2.20, 0.88, 0.03, trim);
+  box(g, 0.26, 0.15, 0.26, 0xe2e8f0, 0, 2.28, 0.88, chrome);
+  const r = rbox(g, 0.48, 0.16, 0.26, 0xff2020, -0.36, 2.28, 0.88, 0.04, lampGlowMat(0xff2020, 2.5));
+  const b = rbox(g, 0.48, 0.16, 0.26, 0x2068ff, 0.36, 2.28, 0.88, 0.04, lampGlowMat(0x2068ff, 2.5));
+
+  [[-0.94, 1.45], [0.94, 1.45], [-0.94, -1.45], [0.94, -1.45]].forEach(([x, z]) => K.wheel(g, x, 0.36, z, 0.36, 0.24));
+  g.userData.lights = [r, b]; return g;
 }
 export function fireTruck() {
   const t = truck('box', 0xd32020);
-  rbox(t, 2.48, 2.35, 5.2, 0xd32020, 0, 2.1, -0.5, 0.1);
-  [-1.26, 1.26].forEach(x => [-1.8, -0.5, 0.8].forEach(z => box(t, 0.04, 1.35, 1.05, 0xd8dde4, x, 1.95, z)));
-  [-0.55, 0.55].forEach(x => box(t, 0.1, 0.12, 4.4, 0xe2e6ec, x, 3.38, -0.4));
-  for (let z = -2.3; z <= 1.5; z += 0.48) box(t, 1.1, 0.06, 0.06, 0xe2e6ec, 0, 3.4, z);
-  cyl(t, 0.1, 0.14, 0.8, 0xcfd5dc, 0, 3.55, 1.3, PI / 3, 0);
-  const r = box(t, 0.5, 0.2, 0.36, 0xff2020, -0.45, 2.68, 2.95, bas(0xff2020));
-  const b = box(t, 0.5, 0.2, 0.36, 0x2068ff, 0.45, 2.68, 2.95, bas(0x2068ff));
+  const red = carPaint(0xd32020);
+  const chrome = chromeMat();
+  const alloy = alloyMat();
+  const trim = darkTrimMat();
+  /* Replace white cargo look with glossy crimson fire-engine equipment body */
+  rbox(t, 2.48, 2.38, 5.22, 0xd32020, 0, 2.16, -0.62, 0.08, red);
+  /* Reflective white-yellow fire rescue stripe & stainless roll-up equipment bay shutters */
+  [-1.255, 1.255].forEach(x => {
+    box(t, 0.03, 0.16, 5.10, 0xf8fafc, x, 1.18, -0.62, carPaint(0xf8fafc));
+    [-2.05, -0.62, 0.82].forEach(z => {
+      box(t, 0.04, 1.38, 1.12, 0xd8dee6, x, 2.08, z, alloy);
+      for (let y = 1.52; y <= 2.65; y += 0.22) box(t, 0.05, 0.025, 1.10, 0x64748b, x, y, z, trim);
+    });
+  });
+  /* Roof-mounted aluminum extendable rescue ladder + water cannon monitor */
+  [-0.48, 0.48].forEach(x => box(t, 0.09, 0.12, 4.6, 0xe2e8f0, x, 3.44, -0.55, chrome));
+  for (let z = -2.6; z <= 1.5; z += 0.44) box(t, 0.96, 0.05, 0.05, 0xe2e8f0, 0, 3.44, z, chrome);
+  cyl(t, 0.12, 0.16, 0.42, 0xd32020, 0, 3.46, 1.38, 0, 0, red, 12);
+  cyl(t, 0.075, 0.11, 0.85, 0xe2e8f0, 0, 3.72, 1.62, PI / 3, 0, chrome, 12);
+  /* Cab roof LED emergency lightbar */
+  rbox(t, 1.66, 0.08, 0.30, 0x1e2228, 0, 2.72, 2.98, 0.03, trim);
+  const r = rbox(t, 0.62, 0.18, 0.28, 0xff2020, -0.48, 2.82, 2.98, 0.04, lampGlowMat(0xff2020, 2.6));
+  const b = rbox(t, 0.62, 0.18, 0.28, 0x2068ff, 0.48, 2.82, 2.98, 0.04, lampGlowMat(0x2068ff, 2.6));
   t.userData.lights = [r, b]; return t;
 }
 export const flash = (v, t) => v.userData.lights && v.userData.lights.forEach((l, i) => { l.visible = Math.floor(t * 6 + i) % 2 === 0; });
@@ -127,7 +181,45 @@ export function yieldSign(g, x, z, rotY = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide }));
   m.position.set(0, 3.35, 0.06); p.add(m); g.add(p); return p;
 }
-export function train(g) { const t = new THREE.Group(); rbox(t, 3, 3.6, 14, 0x2a5aa0, 0, 2.2, 0, 0.3); rbox(t, 3, 3.2, 12, 0xd9dde2, 0, 2.2, -13, 0.2); box(t, 2.4, 0.9, 0.1, 0x9ec9e8, 0, 3.0, 7.05); g.add(t); return t; }
+export function train(g) {
+  /* Authentic Vietnamese D19E "Đổi Mới" diesel locomotive + passenger coach */
+  const t = new THREE.Group();
+  const blue = carPaint(0x1e4d94);
+  const white = carPaint(0xf1f5f9);
+  const red = carPaint(0xdc2626);
+  const dark = matteMetal(0x272c35);
+  const gls = autoGlass(0x132234, 0.86);
+
+  /* Locomotive body + signature white & crimson railway stripes */
+  rbox(t, 3.05, 3.35, 13.8, 0x1e4d94, 0, 2.25, 0, 0.22, blue);
+  box(t, 3.10, 0.62, 13.85, 0xf1f5f9, 0, 2.15, 0, white);
+  box(t, 3.12, 0.18, 13.88, 0xdc2626, 0, 1.78, 0, red);
+  /* Twin cab windshields, central high-beam headlamp, lower marker lamps & cowcatcher */
+  [-0.68, 0.68].forEach(x => box(t, 1.12, 0.82, 0.10, 0x132234, x, 2.92, 6.92, gls));
+  cyl(t, 0.24, 0.24, 0.12, 0xfff8cc, 0, 3.52, 6.92, PI / 2, 0, lampGlowMat(0xfff8cc, 2.2), 14);
+  [-0.95, 0.95].forEach(x => cyl(t, 0.15, 0.15, 0.12, 0xfff6c2, x, 1.38, 6.92, PI / 2, 0, lampGlowMat(0xfff6c2, 1.8), 12));
+  box(t, 2.86, 0.56, 0.45, 0x1e2228, 0, 0.72, 6.98, dark);
+  /* Locomotive bogies & steel wheels */
+  [-4.2, 4.2].forEach(z => {
+    box(t, 2.45, 0.52, 3.2, 0x262a32, 0, 0.62, z, dark);
+    [-1.1, 1.1].forEach(dz => [-0.82, 0.82].forEach(x => cyl(t, 0.44, 0.44, 0.18, 0x475569, x, 0.44, z + dz, 0, PI / 2, matteMetal(0x475569), 14)));
+  });
+
+  /* Coupled passenger carriage with continuous window band & roof vents */
+  box(t, 1.6, 2.2, 1.2, 0x1f242c, 0, 2.1, -7.2, dark);
+  rbox(t, 3.02, 3.15, 12.2, 0xe8edf4, 0, 2.22, -13.6, 0.18, white);
+  box(t, 3.06, 0.72, 12.24, 0x1e4d94, 0, 1.22, -13.6, blue);
+  box(t, 3.08, 0.16, 12.26, 0xdc2626, 0, 1.62, -13.6, red);
+  [-1.53, 1.53].forEach(x => {
+    for (let z = -18.8; z <= -8.4; z += 1.7) box(t, 0.05, 0.88, 1.18, 0x132234, x, 2.42, z, gls);
+  });
+  [-10.2, -17.0].forEach(z => {
+    box(t, 2.42, 0.48, 2.6, 0x262a32, 0, 0.60, z, dark);
+    [-0.85, 0.85].forEach(dz => [-0.82, 0.82].forEach(x => cyl(t, 0.42, 0.42, 0.18, 0x475569, x, 0.42, z + dz, 0, PI / 2, matteMetal(0x475569), 14)));
+  });
+
+  g.add(t); return t;
+}
 export function xmark(g, x, z, y = 5) { const b = board(g, '✘', x, y, z, 1.8, 1.8, '#c62828', '#fff'); b.visible = false; return b; }
 /* stations: car passes N stations and "attempts" a forbidden action at each */
 export function stations(g, spec) { const k = kit(g); const N = spec.xs.length; const dur = 3.4 * N + 1.6; const c = spec.moto ? moto({}) : car(0x3b82f6); g.add(c); const lead = spec.lead ? truck('box', 0x2f6fb0) : null; if (lead) g.add(lead);

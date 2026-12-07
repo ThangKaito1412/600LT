@@ -83,9 +83,10 @@ E.bridge = (g, c, p = {}) => {
     boom = G(); boom.position.set(1.2, 1.3, 8.2); box(boom, 0.15, 0.15, 7, 0xffffff, 0, 0, -3.5); [-1, -3, -5].forEach(z => box(boom, 0.16, 0.16, 0.8, 0xd32020, 0, 0, z)); g.add(boom); cyl(g, 0.15, 0.15, 1.3, 0x777, 1.2, 0.65, 8.2);
     boat = G(); box(boat, 3.2, 0.7, 7, 0xffffff, 0, 0.25, 0); box(boat, 2.2, 1.2, 2.5, 0xd32020, 0, 1.0, 1); box(boat, 0.3, 3.2, 0.3, 0x555, 0, 2, -1); boat.position.set(x1 - 2.5, 0.1, -14); g.add(boat); }
   return { bare: true, upd(t, lt) { if (leaf) { const up = 1 - ss(clamp((lt - 1.8) / 0.65)); leaf.rotation.z = up * 0.78; boom.rotation.x = 1.32 * ss(clamp((lt - 2.25) / 0.5)); boat.position.z = -14 + clamp((lt - 0.15) / 2.0) * 28; } } }; };
-E.ferry = g => { water(g, 14, 60, -30, 30); box(g, 7, 0.35, 16, 0x9a9a94, 10.5, 0.1, 0); for (let z = -7; z <= 7; z += 3.5) cyl(g, 0.2, 0.2, 0.6, 0x333, 13.6, 0.5, z);
-  const f = G(); f.position.set(19.5, 0, 0); box(f, 11, 0.9, 12, 0x2f5fa0, 0, 0.45, 0); box(f, 11.2, 0.15, 12.2, 0xffffff, 0, 0.95, 0); box(f, 4, 2.2, 5, 0xffffff, 3.5, 2.1, 0); box(f, 4.1, 0.6, 5.1, 0x6fb4e8, 3.5, 2.4, 0); cyl(f, 0.5, 0.5, 1.6, 0xd32020, 4.2, 3.9, 0); box(f, 5, 0.1, 12, 0x555, -2.2, 1.06, 0); g.add(f);
-  const ramp = box(g, 3, 0.15, 10, 0x555, 14.8, 0.6, 0); ramp.rotation.z = -0.15; return { bare: true }; };
+E.ferry = g => {
+  const f = K.buildFerry(g, { xPier: 13.4, rampLen: 3.2, hullLen: 16.0, hullW: 11.4, deckY: 0.72, pierY: 0.24, rampDown: true });
+  return { bare: true, upd(t) { f.update(t, 1); } };
+};
 E.cliff = (g, c, p = {}) => {
   const sd = p.side || 'R';
   if (sd === 'A') {
@@ -187,18 +188,22 @@ E.uturn = (g) => {
 };
 E.cross = (g, c, p = {}) => {
   if (p.stop) { flat(g, 6.2, 6.65, 0.2, 7.1, 0xffffff, 0.048); textFlat(g, 'STOP', 4.1, 3.6, 2.5, 1.0, null, '#fff'); }
+  const lbl = p.label || 'Biển này';
   if (p.place === 'before') {
-    /* Vùng nhấn mạnh vị trí ĐẶT TRƯỚC NGÃ TƯ (như R.301a) */
-    flat(g, 2.2, 6.4, 0.2, 7.0, 0x38bdf8, 0.052, 0.34);
-    board(g, 'TRƯỚC NGÃ TƯ', 4.3, 1.35, 8.6, 3.3, 0.72, '#0369a1', '#ffffff', 0);
+    /* Bối cảnh ĐẶT TRƯỚC NGÃ BA, NGÃ TƯ (R.301a, R.301d/e, R.301f/g): hiệu lực ngay tại ngã tư phía sau biển */
+    flat(g, 2.0, 6.4, 0.2, 7.0, 0x38bdf8, 0.055, 0.36);
+    flat(g, 15.2, 19.2, 0.2, 7.0, 0x94a3b8, 0.048, 0.18);
+    board(g, `TRƯỚC NGÃ TƯ\n(Vị trí đặt ${lbl})`, 4.1, 1.55, 10.6, 4.2, 1.08, '#0369a1', '#e0f2fe', 0);
+    board(g, 'Sau ngã tư', 17.2, 1.25, 10.6, 2.8, 0.66, '#475569', '#f8fafc', 0);
+    return { side: true, beforeSign: [5.5, 8.35] };
   }
   if (p.place === 'after') {
-    /* Bối cảnh chi tiết ĐẶT SAU NGÃ BA, NGÃ TƯ (như R.301e Biển 2 câu 432) */
-    flat(g, 15.0, 19.8, 0.2, 7.0, 0xf59e0b, 0.055, 0.38);
-    flat(g, 2.2, 6.4, 0.2, 7.0, 0x94a3b8, 0.048, 0.22);
-    board(g, 'Trước ngã tư', 4.3, 1.25, 8.6, 2.8, 0.62, '#475569', '#f8fafc', 0);
-    board(g, 'SAU NGÃ TƯ\n(Vị trí đặt biển 2)', 17.4, 1.55, 8.6, 4.1, 1.05, '#b45309', '#fef08a', 0);
-    return { side: true, afterSign: [16.2, 8.5] };
+    /* Bối cảnh ĐẶT SAU NGÃ BA, NGÃ TƯ (R.301h): hiệu lực tại giao lộ phía trước biển */
+    flat(g, 15.2, 19.4, 0.2, 7.0, 0xf59e0b, 0.056, 0.38);
+    flat(g, 2.0, 6.4, 0.2, 7.0, 0x94a3b8, 0.048, 0.20);
+    board(g, 'Trước ngã tư', 4.1, 1.25, 10.6, 2.9, 0.66, '#475569', '#f8fafc', 0);
+    board(g, `SAU NGÃ TƯ\n(Vị trí đặt ${lbl})`, 17.3, 1.55, 10.6, 4.2, 1.08, '#b45309', '#fef08a', 0);
+    return { side: true, afterSign: [15.8, 8.35] };
   }
   if (p.light || p.signal) {
     const tl1 = trafficLight(g, 6.6, 8.25, -1.05), tl2 = trafficLight(g, 15.0, -8.25, 0.85);

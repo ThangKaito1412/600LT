@@ -1,5 +1,6 @@
 {
   "name": "Ôn thi lái xe B · 600 câu · Mô hình 3D",
   "description": "Ứng dụng ôn thi lý thuyết 600 câu giấy phép lái xe Việt Nam với mô hình 3D tương tác.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

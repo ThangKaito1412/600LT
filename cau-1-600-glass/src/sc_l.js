@@ -1,6 +1,6 @@
 import * as K from './kit.js';
 import { kit, env } from './sc_a.js';
-import { road, night, xmark, beam, railCross, train, flash } from './sc_x.js';
+import { road, cross, night, xmark, beam, railCross, train, flash } from './sc_x.js';
 import { dashCluster, sceneCockpitTech } from './mech3d.js';
 
 const { THREE, PI, lerp, seg, ss, clamp, M, box, rbox, cyl, sph, car, truck, bus, moto, bike, person, follow, asphalt, mark, dashX, solidX, curb, barrierRail, cone, bas, blink, walk } = K;
@@ -178,10 +178,7 @@ S[215] = g => {
 /* 216 (Rẽ phải) & 217 (Rẽ trái) tại ngã tư có vạch dừng, vạch đi bộ & đèn tín hiệu */
 function turnTechScene(isLeft, explain) {
   return g => {
-    env(g, { theme: isLeft ? 4 : 0 });
-    asphalt(g, 0, 0, 14.4, 90);
-    dashX(g, 0, -50, -9, 0xf2d03a, 5, 2.4); dashX(g, 0, 9, 50, 0xf2d03a, 5, 2.4);
-    K.dashZ(g, 0, -45, -9, 0xf2d03a, 5, 2.4); K.dashZ(g, 0, 9, 45, 0xf2d03a, 5, 2.4);
+    cross(g, { theme: isLeft ? 4 : 0 });
     K.zebra(g, -8.5, -6.8, 6.8, 2.4);
     const tl = K.trafficLight(g, -9.5, 8.4, -PI / 2); tl.userData.set(2);
     const c = car(0x2563eb); g.add(c);
@@ -372,8 +369,8 @@ S[234] = g => {
 /* 235–236: Đường sắt không rào chắn, không người gác */
 function ungatedRailScene(explain) {
   return g => {
-    env(g, { theme: 1 }); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6);
-    box(g, 3.6, 0.08, 90, 0x8b8782, 2, 0.04, 0);
+    env(g, { theme: 1, clearBands: [[-6, 8]] }); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6);
+    box(g, 3.6, 0.22, 90, 0x8b8782, 2, 0.08, 0);
     [-0.74, 0.74].forEach(dx => box(g, 0.12, 0.2, 90, 0x5c6168, 2 + dx, 0.15, 0));
     for (let z = -42; z < 42; z += 0.95) box(g, 2.4, 0.08, 0.3, 0x5a4330, 2, 0.1, z);
     mark(g, -2.5, 3.6, 0.5, 6.8, 0xffffff, 0.045);

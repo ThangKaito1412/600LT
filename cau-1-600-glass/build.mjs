@@ -41,6 +41,23 @@ const ver = createHash('sha1').update(signJs).digest('hex').slice(0, 8); // Ä‘á»
 const app = `<script>${esc(readFileSync('dist.js', 'utf8'))}</script>`;
 const data0 = `window.__SIGN=[];window.__IMG={};window.__IMGN=${JSON.stringify(nums)};`;
 
+function computeSrcHash() {
+  const h = createHash('sha1');
+  for (const f of ['template.html', 'build.mjs']) {
+    if (existsSync(f)) { h.update(f); h.update(readFileSync(f)); }
+  }
+  if (existsSync('src')) {
+    for (const f of readdirSync('src').sort()) {
+      const p = `src/${f}`;
+      h.update(p);
+      h.update(readFileSync(p));
+    }
+  }
+  return h.digest('hex').slice(0, 12);
+}
+const srcHash = computeSrcHash();
+const webOnly = process.argv.includes('--web-only');
+
 function write(file, parts) {
   let html = readFileSync('template.html', 'utf8');
   for (const [k, v] of Object.entries(parts)) {
@@ -51,11 +68,13 @@ function write(file, parts) {
   console.log(`${file}: ${(html.length / 1048576).toFixed(1)} MB`);
 }
 write('index.html', {
-  '<!--DATA0-->': `<script>${data0}window.__WEB={img:'img/',signs:'assets/signs.js?v=${ver}'}</script>`,
+  '<!--DATA0-->': `<!--SRC_HASH:${srcHash}--><script>${data0}window.__WEB={img:'img/',signs:'assets/signs.js?v=${ver}'}</script>`,
   '<!--BUNDLE-->': app, '<!--BG-->': makeBg(true), '<!--SIGNS-->': '', '<!--IMGS-->': ''
 });
-write('offline.html', {
-  '<!--DATA0-->': `<script>${data0}</script>`,
-  '<!--BUNDLE-->': app, '<!--BG-->': makeBg(false), '<!--SIGNS-->': `<script>${signJs}</script>`,
-  '<!--IMGS-->': nums.map(n => `<script>__IMG[${n}]="data:image/jpeg;base64,${b64(`img/${n}.jpg`)}"</script>`).join('\n')
-});
+if (!webOnly) {
+  write('offline.html', {
+    '<!--DATA0-->': `<!--SRC_HASH:${srcHash}--><script>${data0}</script>`,
+    '<!--BUNDLE-->': app, '<!--BG-->': makeBg(false), '<!--SIGNS-->': `<script>${signJs}</script>`,
+    '<!--IMGS-->': nums.map(n => `<script>__IMG[${n}]="data:image/jpeg;base64,${b64(`img/${n}.jpg`)}"</script>`).join('\n')
+  });
+}

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { buildSkyDome, buildHorizonBand } from './pbr.js';
 import { SCENES } from './all.js';
 import { QS } from './data50.js';
 import { initFx } from './fx.js';
@@ -30,7 +32,10 @@ const IC = {
   route: 'M5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M19 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M7 17h7a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h7',
   wheel: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M12 14v8 M10.3 11L2.4 9.5 M13.7 11l7.9-1.5',
   zap: 'M13 2L3 14h8l-1 8 10-12h-8z', trash: 'M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6', plus: 'M12 5v14 M5 12h14', down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6',
-  trophy: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M7 6H4v2a3 3 0 0 0 3 3 M17 6h3v2a3 3 0 0 1-3 3', upl: 'M12 15V3 M7 8l5-5 5 5 M4 21h16', dl: 'M12 3v12 M7 11l5 5 5-5 M4 21h16', moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'
+  trophy: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M7 6H4v2a3 3 0 0 0 3 3 M17 6h3v2a3 3 0 0 1-3 3', upl: 'M12 15V3 M7 8l5-5 5 5 M4 21h16', dl: 'M12 3v12 M7 11l5 5 5-5 M4 21h16', moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  vol: 'M11 5L6 9H2v6h4l5 4V5z M15.5 8.5a5 5 0 0 1 0 7 M19 5a9 9 0 0 1 0 14',
+  stop: 'M6 6h12v12H6z',
+  spin: 'M12 3a9 9 0 1 0 9 9'
 };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24"><path d="${IC[n]}"/></svg>`;
 const CAT = {
@@ -42,7 +47,7 @@ const grad = c => `linear-gradient(135deg,${c[0]},${c[1]})`;
 const L = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const DB = Object.assign({ ans: {}, wrong: {}, saved: {}, hist: [], exams: {}, days: {}, set: {}, last: 0, theory: {} }, L('gplx3d_v2', {}));
 DB.theory = DB.theory || {};
-DB.set = Object.assign({ theme: 'auto', hq: 1, show3d: 1, fs: 1, cls: null, reg: 'now', fx: 'auto', rail: 1 }, DB.set);
+DB.set = Object.assign({ theme: 'auto', hq: 1, show3d: 1, fs: 1, cls: null, reg: 'now', fx: 'auto', rail: 1, voice: 'nu_bac', autoRead: 0, readRate: 1 }, DB.set);
 /* chuyển động: auto = theo cài đặt của máy, on/off = do người học chọn */
 const rmq = matchMedia('(prefers-reduced-motion:reduce)');
 const motionOn = () => DB.set.fx === 'on' || (DB.set.fx !== 'off' && !rmq.matches);
@@ -108,31 +113,67 @@ const isSoftwareGl = (() => {
   } catch (e) { return false; }
 })();
 const canvas = document.createElement('canvas'); canvas.id = 'cv';
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isSoftwareGl });
-renderer.shadowMap.enabled = !isSoftwareGl; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isSoftwareGl, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = !isSoftwareGl; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.88;
+const _pmrem = new THREE.PMREMGenerator(renderer);
+const _envRT = _pmrem.fromScene(new RoomEnvironment(), 0.04);
+const ENV_MAP = _envRT.texture;
+_pmrem.dispose();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = !isSoftwareGl; controls.maxPolarAngle = Math.PI / 2.02; controls.minDistance = 4; controls.maxDistance = 90;
 let scene = null, cur = null, T = 0, playing = true, last = performance.now(), stageOn = false, sceneIdx = -1, theoryKey = null;
 const setPR = () => renderer.setPixelRatio(isSoftwareGl ? 1 : (DB.set.hq ? Math.min(window.devicePixelRatio || 1, 2) : 1));
 setPR();
-function disposeScene(s) { s.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } }); }
+const _MAT_MAPS = ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap'];
+function disposeScene(s) {
+  s.traverse(o => {
+    if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose();
+    if (o.material) {
+      (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+        if (!m || m.userData?.shared) return;
+        for (const k of _MAT_MAPS) {
+          if (m[k] && !m[k].userData?.shared) m[k].dispose();
+        }
+        m.dispose();
+      });
+    }
+  });
+}
 function resize() { const v = $('#stView'); if (!v) return; const w = v.clientWidth, h = v.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 window.addEventListener('resize', resize);
 const ZF = 0.62; let LBL = []; const _v = new THREE.Vector3();
 function setCam() { if (!cur) return; const c = cur.cam, f = cur.zf ?? ZF; camera.position.set(c[3] + (c[0] - c[3]) * f, c[4] + (c[1] - c[4]) * f, c[5] + (c[2] - c[5]) * f); controls.target.set(c[3], c[4], c[5]); controls.update(); }
 function setupLights(isNight) {
-  scene.background = new THREE.Color(isNight ? 0x0d1730 : (cur.bg ?? 0xa9d6f5));
-  scene.fog = (isNight || cur.noFog) ? null : new THREE.Fog(0xcfe8fb, 80, 210);
-  scene.add(new THREE.HemisphereLight(isNight ? 0x9bb8ff : 0xdff0ff, isNight ? 0x2d3748 : 0x6b7a5a, cur.amb ?? (isNight ? 0.95 : 1.0)));
-  const d = new THREE.DirectionalLight(isNight ? 0xcbdcff : 0xfff3dd, isNight ? 1.15 : 2.2); d.position.set(-30, 50, 30); d.castShadow = !isSoftwareGl; d.shadow.mapSize.set(DB.set.hq ? 2048 : 1024, DB.set.hq ? 2048 : 1024);
-  const sc = d.shadow.camera; sc.left = -50; sc.right = 50; sc.top = 40; sc.bottom = -40; sc.near = 5; sc.far = 160; d.shadow.bias = -0.0004; d.shadow.normalBias = 0.04; scene.add(d);
+  scene.background = new THREE.Color(isNight ? 0x0b1530 : (cur.bg ?? 0x9ec9ec));
+  scene.environment = ENV_MAP;
+  scene.environmentIntensity = isNight ? 0.24 : (cur.noSky ? 0.34 : 0.42);
+  if (!cur.noSky) scene.add(buildSkyDome(isNight));
+  if (!cur.noHorizon && !cur.noSky) scene.add(buildHorizonBand(isNight));
+  scene.fog = (isNight || cur.noFog || cur.noSky) ? null : new THREE.Fog(0xc4dced, 88, 240);
+  /* Sky-ground hemisphere fill (balanced so light plaster & grass never blow out to white) */
+  scene.add(new THREE.HemisphereLight(isNight ? 0x8fb2ff : 0xd6e9fb, isNight ? 0x263144 : 0x525d47, cur.amb ?? (isNight ? 0.65 : 0.56)));
+  /* Primary sunlight with crisp soft shadows */
+  const d = new THREE.DirectionalLight(isNight ? 0xc2d8ff : 0xfff5e4, isNight ? 0.95 : 1.48);
+  d.position.set(-32, 54, 34);
+  d.castShadow = !isSoftwareGl;
+  d.shadow.mapSize.set(DB.set.hq ? 2048 : 1024, DB.set.hq ? 2048 : 1024);
+  const sc = d.shadow.camera;
+  sc.left = -52; sc.right = 52; sc.top = 42; sc.bottom = -42; sc.near = 6; sc.far = 165;
+  d.shadow.bias = -0.00035; d.shadow.normalBias = 0.035; d.shadow.radius = 2.6;
+  scene.add(d);
+  /* Subtle cool rim light from opposite side for depth */
+  const rim = new THREE.DirectionalLight(isNight ? 0x4c6ca8 : 0xb2d4f5, isNight ? 0.25 : 0.28);
+  rim.position.set(36, 22, -28);
+  scene.add(rim);
 }
 function loadScene(i) {
   if ((sceneIdx === i && !theoryKey && scene) || signsPending(QS[i])) return; sceneIdx = i; theoryKey = null; const q = QS[i];
   if (scene) disposeScene(scene);
   scene = new THREE.Scene(); const g = new THREE.Group(); scene.add(g);
-  scene.background = new THREE.Color(0xa9d6f5);
+  scene.background = new THREE.Color(0x9ec9ec);
   window.__QNUM = q.n;
   try {
     cur = SCENES[q.n](g);
@@ -142,7 +183,9 @@ function loadScene(i) {
   }
   setupLights(!!cur.night);
   setCam(); LBL = []; scene.traverse(o => { if (o.isSprite) LBL.push(o); });
-  T = 0; playing = true; setPP(); resize();
+  T = 0; playing = true;
+  try { cur.update(0); } catch (err) { console.error(err); }
+  setPP(); resize();
 }
 function loadTheoryScene(topic, modeId, subId = '') {
   const key = topic.id + ':' + modeId + ':' + (subId || '');
@@ -150,7 +193,7 @@ function loadTheoryScene(topic, modeId, subId = '') {
   sceneIdx = -1; theoryKey = key;
   if (scene) disposeScene(scene);
   scene = new THREE.Scene(); const g = new THREE.Group(); scene.add(g);
-  scene.background = new THREE.Color(0xa9d6f5);
+  scene.background = new THREE.Color(0x9ec9ec);
   try {
     cur = topic.build(g, modeId, subId);
   } catch (err) {
@@ -160,7 +203,9 @@ function loadTheoryScene(topic, modeId, subId = '') {
   setupLights(!!cur.night);
   setCam(); LBL = []; scene.traverse(o => { if (o.isSprite) LBL.push(o); });
   window.__REV = true;
-  T = 0; theoryDone = false; playing = true; setPP(); syncTheoryNextBtn(); resize();
+  T = 0; theoryDone = false; playing = true;
+  try { cur.update(0); } catch (err) { console.error(err); }
+  setPP(); syncTheoryNextBtn(); resize();
 }
 let theoryDone = false;
 function nextTheoryTarget() {
@@ -236,31 +281,52 @@ function frame(now) {
     controls.update(); camera.updateMatrixWorld();
     const P11 = camera.projectionMatrix.elements[5], P00 = camera.projectionMatrix.elements[0];
     const placed = []; let hudTop = 0.80, hudBot = -0.82;
+    /* Xử lý nhãn HUD trước, sau đó sắp xếp ổn định các nhãn gắn đối tượng để không bao giờ chớp đổi chỗ */
+    const hudItems = [], pinItems = [];
     LBL.forEach((s, idx) => {
       if (!window.__REV && spoil(s)) s.visible = false;
       if (!s.visible) return;
       _v.copy(s.userData.p0).project(camera);
-      const hx = Math.min(0.46, 0.5 * s.scale.x * P00 + 0.012), hy = 0.5 * s.scale.y * P11 + 0.012;
+      const hx = Math.min(0.46, 0.5 * s.scale.x * P00 + 0.010), hy = 0.5 * s.scale.y * P11 + 0.008;
       if (_v.z > 1) _v.z = 0.5;
-      if (s.userData.hud) {
-        _v.x = 0;
-        if (s.userData.p0.y < 0) {
-          _v.y = Math.max(-0.88 + hy, hudBot + hy); hudBot = _v.y + hy + 0.014;
-        } else {
-          _v.y = Math.min(0.84 - hy, hudTop - hy); hudTop = _v.y - hy - 0.014;
-        }
-        _v.z = 0.2;
+      const item = { s, idx, x: _v.x, y: _v.y, z: _v.z, hx, hy };
+      if (s.userData.hud) hudItems.push(item); else pinItems.push(item);
+    });
+    hudItems.forEach(it => {
+      it.x = 0;
+      if (it.s.userData.p0.y < 0) {
+        it.y = Math.max(-0.88 + it.hy, hudBot + it.hy); hudBot = it.y + it.hy + 0.014;
       } else {
-        _v.x = Math.max(-0.95 + hx, Math.min(0.95 - hx, _v.x));
-        _v.y = Math.max(-0.76 + hy, Math.min(0.74 - hy, _v.y));
-        for (let it = 0; it < 8; it++) {
-          const hit = placed.find(r => Math.abs(r.x - _v.x) < r.hx + hx && Math.abs(r.y - _v.y) < r.hy + hy);
-          if (!hit) break;
-          _v.y = hit.y + hit.hy + hy;
-          if (_v.y > 0.74 - hy) { _v.y = Math.max(-0.76 + hy, hit.y - hit.hy - hy); _v.x = Math.max(-0.95 + hx, Math.min(0.95 - hx, _v.x + (idx % 2 ? 0.16 : -0.16))); }
+        it.y = Math.min(0.84 - it.hy, hudTop - it.hy); hudTop = it.y - it.hy - 0.014;
+      }
+      it.z = 0.2;
+      placed.push(it);
+      _v.set(it.x, it.y, it.z).unproject(camera); it.s.position.copy(_v);
+    });
+    /* Giữ thứ tự ổn định theo chỉ số tạo nhãn (idx) để hai nhãn gần nhau không bao giờ hoán đổi vị trí gây chớp nháy */
+    pinItems.forEach(it => {
+      const origX = Math.max(-0.95 + it.hx, Math.min(0.95 - it.hx, it.x));
+      const origY = Math.max(-0.76 + it.hy, Math.min(0.74 - it.hy, it.y));
+      it.x = origX; it.y = origY;
+      for (let step = 0; step < 6; step++) {
+        const hit = placed.find(r => Math.abs(r.x - it.x) < r.hx + it.hx && Math.abs(r.y - it.y) < r.hy + it.hy);
+        if (!hit) break;
+        const upY = hit.y + hit.hy + it.hy;
+        /* Ưu tiên nhích nhẹ lên trên trong phạm vi gần đối tượng; nếu vượt quá biên hoặc đẩy quá xa thì lệch ngang gọn gàng */
+        if (upY <= 0.74 - it.hy && upY - origY <= 0.24) {
+          it.y = upY;
+        } else {
+          const dir = (it.x >= hit.x ? 1 : -1) || (it.idx % 2 ? 1 : -1);
+          const nx = Math.max(-0.95 + it.hx, Math.min(0.95 - it.hx, hit.x + dir * (hit.hx + it.hx + 0.01)));
+          if (Math.abs(nx - hit.x) >= hit.hx + it.hx - 0.02) {
+            it.x = nx;
+          } else {
+            it.y = Math.max(-0.76 + it.hy, hit.y - hit.hy - it.hy);
+          }
         }
       }
-      placed.push({ x: _v.x, y: _v.y, hx, hy }); _v.unproject(camera); s.position.copy(_v);
+      placed.push(it);
+      _v.set(it.x, it.y, it.z).unproject(camera); it.s.position.copy(_v);
     });
     renderer.render(scene, camera);
     const b = $('#bar'); if (b) b.style.width = (T / cur.dur * 100) + '%';
@@ -322,6 +388,7 @@ function setStage(mode) {
   const nb = stage.querySelector('#thNextStep'); if (nb) { nb.style.display = 'none'; nb.classList.remove('ready'); }
   const seg = stage.querySelector('#stSeg');
   seg.innerHTML = allow3d() && hasImg(q) ? `<button data-act="stm" data-m="img" class="${m === 'img' ? 'on' : ''}">${ic('img')}<span class="lb">Ảnh đề</span></button><button data-act="stm" data-m="3d" class="${m === '3d' ? 'on' : ''}">${ic('cube')}3D</button>` : m === 'img' ? `<button class="on" style="pointer-events:none">${ic('img')}<span class="lb">Ảnh đề</span></button>` : `<button class="on" style="pointer-events:none">${ic('cube')}<span class="lb">Mô hình </span>3D</button>`;
+  if (typeof fx !== 'undefined' && fx.syncLiquid) requestAnimationFrame(() => fx.syncLiquid(seg, true));
   const hc = stage.querySelector('#hintc'); hc.style.display = m === '3d' ? '' : 'none'; hc.style.animation = 'none'; void hc.offsetWidth; hc.style.animation = '';
   const qv = $('.qv'); if (qv) qv.classList.toggle('nostage', m === 'off');
 }
@@ -414,7 +481,11 @@ function finishExam() {
 
 /* ================= hiệu ứng ================= */
 const fx = initFx({ motion: motionOn, swipe: () => {
-  if (R.v === 'q') return { el: $('#qcol'), prev: S.pos > 0 ? () => gopos(S.pos - 1) : null, next: S.pos < S.list.length - 1 ? () => gopos(S.pos + 1) : null };
+  if (R.v === 'q') {
+    const st = $('#stage');
+    const els = st && st.classList.contains('max') ? [$('#qcol')] : [$('#stageHost'), $('#qcol')];
+    return { el: $('#qcol'), els: els.filter(Boolean), prev: S.pos > 0 ? () => gopos(S.pos - 1) : null, next: S.pos < S.list.length - 1 ? () => gopos(S.pos + 1) : null };
+  }
   if (R.v === 'cat') return { el: $('#screen'), prev: () => A.back2(), next: null };
   const i = TABS.findIndex(t => t[0] === R.v); if (i < 0) return null;
   return { el: $('#screen'), prev: i > 0 ? () => nav(TABS[i - 1][0]) : null, next: i < TABS.length - 1 ? () => nav(TABS[i + 1][0]) : null };
@@ -474,17 +545,33 @@ const rail = () => `<div class="brand"><div class="lg">${ic('wheel')}</div><div>
   `<div class="rp"><div class="row"><b style="font-size:.9rem">Tiến độ</b><span class="sp"></span><span class="small muted">${stats().ok}/${bankN()}</span></div><div class="bar" style="margin-top:8px"><i style="width:${pc(stats().ok, bankN()) * 100}%"></i></div><button class="btn sm" style="width:100%;margin-top:12px" data-act="theme">${ic('moon')}Đổi giao diện</button></div>`;
 const tabOn = () => R.v === 'q' ? (S.mode === 'exam' ? 'exams' : 'learn') : (R.v === 'cat' ? 'learn' : R.v === 'theory1' ? 'theory' : R.v === 'result' ? 'exams' : R.v);
 function chrome() {
-  $('#rail').innerHTML = rail();
+  const railEl = $('#rail');
+  const on = tabOn();
+  if (!railEl.querySelector('button.nv')) {
+    railEl.innerHTML = rail();
+  } else {
+    const sub = railEl.querySelector('.brand span');
+    if (sub) sub.textContent = `Hạng ${clsCode()} · ${bankName()} câu`;
+    for (const b of railEl.querySelectorAll('button.nv')) b.classList.toggle('on', b.dataset.v === on);
+    const st = stats(), bn = bankN();
+    const prog = railEl.querySelector('.rp .small.muted');
+    if (prog) prog.textContent = `${st.ok}/${bn}`;
+    const barI = railEl.querySelector('.rp .bar i');
+    if (barI) barI.style.width = `${pc(st.ok, bn) * 100}%`;
+  }
   /* thanh dưới chỉ dựng một lần rồi đổi trạng thái: không nháy, không giật khi chuyển mục */
   const tabs = $('#tabs');
-  if (!tabs.firstElementChild) tabs.innerHTML = TABS.map(t => `<button data-act="tab" data-v="${t[0]}">${ic(t[1])}<span>${t[2]}</span></button>`).join('');
-  const on = tabOn(); for (const b of tabs.children) b.classList.toggle('on', b.dataset.v === on);
+  if (!tabs.querySelector('button')) tabs.innerHTML = TABS.map(t => `<button data-act="tab" data-v="${t[0]}">${ic(t[1])}<span>${t[2]}</span></button>`).join('');
+  for (const b of tabs.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === on);
   document.body.classList.toggle('inq', R.v === 'q' || R.v === 'theory1');
   document.body.classList.toggle('norail', !DB.set.rail);
   const rb = $('#railbtn'); if (!rb.firstElementChild) rb.innerHTML = ic('r');
+  fx.syncLiquid(tabs, true);
+  fx.syncLiquid(railEl, true);
 }
 function render() {
   const host = $('#screen'); stageOn = false;
+  if (R.v !== 'q') stopTTS();
   if (!DB.set.cls && R.v !== 'q') R = { v: 'cls', p: { first: 1 } };
   const V = { home, theory, theory1, learn, cat, exams, notebook, me, result, cls: clsv, q: qscreen }[R.v] || home;
   const key = R.v + JSON.stringify(R.p || {}), changed = key !== lastKey, dir = !lastV || lastV === R.v ? 0 : Math.sign(ORDER.indexOf(R.v) - ORDER.indexOf(lastV));
@@ -494,7 +581,10 @@ function render() {
   else if (R.v === 'theory1') { $('#theoryStageHost').appendChild(stage); mountTheory(); }
   else if (changed) { window.scrollTo(0, 0); }
   if (changed && R.v !== 'q' && R.v !== 'theory1') fx.enter(host, dir);
+  if (R.v === 'home') bindHomeSearch();
   if (R.v === 'learn') bindSearch();
+  if (R.v === 'theory') bindTheorySearch();
+  requestAnimationFrame(() => fx.syncLiquid(host, true));
 }
 
 function clsv() {
@@ -503,7 +593,7 @@ function clsv() {
   const card = c => { const r = CLS[c][reg], on = cur === c; return `<button class="g clc ${on ? 'on' : ''}" data-act="clspick" data-c="${c}"><div class="cb">${c}</div><div class="sp"><b>Hạng ${c}</b><span class="small muted">${CLS[c].d}</span><span class="chips"><i>${r[0]} câu</i><i>${r[1]} phút</i><i>đạt ${r[2]}/${r[0]}</i><i>bộ ${bankLbl[CLS[c].bank]}</i></span></div>${on ? ic('ck') : ''}</button>`; };
   return `<div class="fade clsv">${head(first ? 'Chọn hạng bằng lái' : 'Đổi hạng bằng lái', first ? 'Số câu hỏi, thời gian và điểm đạt sẽ được áp dụng đúng theo hạng bạn chọn.' : 'Số câu và cấu trúc đề thi thử thay đổi theo hạng.', first ? '' : `<button class="btn sm" data-act="back2">${ic('l')}Quay lại</button>`)}
   <div class="g" style="padding:14px;margin-bottom:12px"><div class="small muted" style="margin-bottom:8px">Thời điểm thi sát hạch</div>
-  <div class="seg"><button class="${reg === 'now' ? 'on' : ''}" data-act="clsreg" data-v="now">Trước 01/03/2027</button><button class="${reg === 'y27' ? 'on' : ''}" data-act="clsreg" data-v="y27">Từ 01/03/2027</button></div>
+  <div class="seg" data-lkey="cls-reg"><button class="${reg === 'now' ? 'on' : ''}" data-act="clsreg" data-v="now">Trước 01/03/2027</button><button class="${reg === 'y27' ? 'on' : ''}" data-act="clsreg" data-v="y27">Từ 01/03/2027</button></div>
   <p class="small muted" style="margin-top:10px;line-height:1.55">${reg === 'now' ? 'Cơ cấu hiện hành theo Công văn 2262/CSGT-P5: hạng A1/A/B1 thi 25 câu; B 30 câu; C1 35 câu; C 40 câu; D1, D2, D và các hạng kéo rơ moóc 45 câu. Mỗi đề có đúng 1 câu điểm liệt.' : 'Từ 01/03/2027 (Thông tư 108/2026/TT-BCA) số câu mỗi đề tăng: A1/A 40 câu, B1/B 50 câu, C1 60, C 70, D1/D2/D 80, các hạng kéo rơ moóc 90 câu. Phân bổ theo nhóm nội dung trong ứng dụng là ước tính theo tỉ lệ hiện hành.'}</p></div>
   ${CLS_GROUPS.map(g => `<div class="sec"><h2>${g[0]}</h2></div><div class="clg">${g[1].map(card).join('')}</div>`).join('')}
   <p class="small muted" style="margin:14px 4px;line-height:1.55">Bộ câu hỏi: hạng A1, A dùng 250 câu; B1 dùng 300 câu; các hạng còn lại dùng đủ 600 câu. Bạn có thể đổi hạng bất cứ lúc nào ở Trang chủ hoặc Cá nhân.</p></div>`;
@@ -538,7 +628,9 @@ function home() {
   const week = days.reduce((a, d) => a + d.n, 0);
   const tips = [...new Set(QS.filter(inBank).map(q => q.tip))]; const tip = tips[Math.floor(Date.now() / 864e5) % tips.length];
   const ts = theoryStat();
-  return `<div class="bento fade">
+  return `<div class="home-search-pin"><label class="g search"><span class="muted">${ic('search')}</span><input id="hsq" type="search" placeholder="Tìm nhanh câu hỏi: nhập số câu (vd 196) hoặc từ khóa…" autocomplete="off"><button type="button" class="hsq-clr" id="hsqClr" hidden aria-label="Xóa tìm kiếm">${ic('x')}</button></label></div>
+  <div id="hsres"></div>
+  <div id="hbody"><div class="bento fade">
   <div class="g hero"><div class="sp"><div class="row wrap" style="gap:8px"><span class="pill">${ic('fire')}${streak ? streak + ' ngày liên tiếp' : 'Bắt đầu hôm nay'}</span><button class="pill cls" data-act="clsedit">${ic('wheel')}Hạng ${clsCode()} · ${REG[DB.set.reg]} ${ic('r')}</button></div><h1 style="margin-top:12px">${hi}!</h1>
     <p>${s.tot ? `Bạn đã làm ${s.tot} câu, đúng ${s.acc}%. Tiếp tục để lên ${Math.min(100, Math.round(pct * 100) + 5)}%.` : 'Mỗi câu hỏi đều có mô hình 3D mô phỏng tình huống. Chọn đáp án để xem giải thích.'}</p>
     <button class="btn pri" data-act="cont">${ic('play')}${s.tot ? 'Tiếp tục câu ' + QS[lastI].n : 'Bắt đầu học'}</button></div>${ring(pct, 104, 11, Math.round(pct * 100) + '%')}</div>
@@ -552,7 +644,27 @@ function home() {
   <div class="hs">${Object.keys(CAT).map(c => { const x = catStat(+c); return `<button class="g cc" data-act="list" data-k="cat${c}"><div class="top"><div class="ti" style="width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;background:${grad(CAT[c].c)}">${ic(CAT[c].ic)}</div>${ring(pc(x.ok, x.n), 46, 5, '')}</div><h3>${CAT[c].n}</h3><div class="n">${x.ok}/${x.n} câu đúng</div></button>`; }).join('')}</div></div>
   <div class="g tile s3"><div class="row"><h3>Tuần này</h3><span class="sp"></span><span class="small muted">${week} câu</span></div><div class="bars">${days.map(d => `<div><i style="height:${Math.max(7, d.n / mx * 100)}%;opacity:${d.n ? 1 : .35}"></i><span>${d.l}</span></div>`).join('')}</div></div>
   <div class="g tile s3"><div class="row" style="color:var(--warn)">${ic('bulb')}<h3 style="color:var(--tx)">Mẹo hôm nay</h3></div><p style="font-size:.95rem;color:var(--tx);line-height:1.5">${esc(tip)}</p><button class="btn sm" style="align-self:flex-start;margin-top:4px" data-act="tab" data-v="notebook" data-t="tips">Xem thêm mẹo</button></div>
-  </div>${sync.card()}`;
+  </div>${sync.card()}</div>`;
+}
+function bindHomeSearch() {
+  const inp = $('#hsq'), clr = $('#hsqClr'), body = $('#hbody'), res = $('#hsres');
+  if (!inp || !body || !res) return;
+  const run = () => {
+    const v = inp.value.trim();
+    if (clr) clr.hidden = !v;
+    body.style.display = v ? 'none' : '';
+    if (!v) { res.innerHTML = ''; return; }
+    const f = fold(v);
+    const hit = /^\d+$/.test(v)
+      ? idxs(q => String(q.n).startsWith(v))
+      : idxs(q => fold(q.q + ' ' + q.opts.join(' ')).includes(f));
+    window.__hHits = hit;
+    res.innerHTML = `<div class="sec"><h2>${hit.length} kết quả tìm kiếm</h2></div>` + (hit.length
+      ? `<div class="lst">${hit.slice(0, 40).map((i, k) => liq(i, 'open-h-hit', k)).join('')}</div>`
+      : `<div class="empty g">${ic('search')}<div>Không tìm thấy câu hỏi phù hợp</div></div>`);
+  };
+  inp.oninput = run;
+  if (clr) clr.onclick = () => { inp.value = ''; run(); inp.focus(); };
 }
 
 /* ================= Lý thuyết 3D (11 chuyên đề) ================= */
@@ -567,6 +679,9 @@ function theory() {
   const ts = theoryStat();
   const nextTopic = THEORY_TOPICS.find(t => !topicProgress(t).full) || THEORY_TOPICS[0];
   return `${head('Lý thuyết 3D', '11 chuyên đề cốt lõi minh họa bằng mô hình 3D tương tác')}
+  <label class="g search" style="margin-bottom:14px"><span class="muted">${ic('search')}</span><input id="thsq" type="search" placeholder="Tìm nhanh câu hỏi (số câu, từ khóa) hoặc chuyên đề…" autocomplete="off"></label>
+  <div id="thsres"></div>
+  <div id="thhome">
   <div class="g thhero">
     <div class="sp">
       <div class="small muted">Tiến độ hoàn thành ôn nhanh · ${ts.done}/${ts.total} chuyên đề</div>
@@ -586,7 +701,33 @@ function theory() {
       </div>
       ${p.full ? `<span class="thck">${ic('ck')}</span>` : ic('r')}
     </button>`;
-  }).join('')}</div>`;
+  }).join('')}</div></div>`;
+}
+function bindTheorySearch() {
+  const inp = $('#thsq'); if (!inp) return;
+  inp.oninput = () => {
+    const v = inp.value.trim();
+    const homeEl = $('#thhome'), resEl = $('#thsres');
+    if (homeEl) homeEl.style.display = v ? 'none' : '';
+    if (!v) { if (resEl) resEl.innerHTML = ''; return; }
+    const f = fold(v);
+    const thHits = THEORY_TOPICS.filter(t => fold(`${t.no} ${t.title} ${t.short} ${t.summary.map(x => x.k + ' ' + x.v).join(' ')} ${t.tips.join(' ')}`).includes(f));
+    const qHits = /^\d+$/.test(v)
+      ? idxs(q => String(q.n).startsWith(v))
+      : idxs(q => fold(q.q + ' ' + q.opts.join(' ') + ' ' + (q.tip || '')).includes(f));
+    window.__thHits = qHits;
+    let html = '';
+    if (thHits.length) {
+      html += `<div class="sec"><h2>${thHits.length} chuyên đề lý thuyết</h2></div><div class="thgrid" style="margin-bottom:14px">${thHits.map(t => {
+        const p = topicProgress(t);
+        return `<button class="g thcard" data-act="thopen" data-id="${t.id}"><div class="thno" style="background:${grad(t.accent)}">${t.no}</div><div class="sp"><h3>${esc(t.title)}</h3><p>${esc(t.short)}</p><div class="thmeta">${t.modes.length} tình huống 3D · Ôn nhanh ${p.ok}/${p.total}</div></div>${p.full ? `<span class="thck">${ic('ck')}</span>` : ic('r')}</button>`;
+      }).join('')}</div>`;
+    }
+    html += `<div class="sec"><h2>${qHits.length} câu hỏi phù hợp</h2></div>` + (qHits.length
+      ? `<div class="lst">${qHits.slice(0, 40).map((i, k) => liq(i, 'open-th-hit', k)).join('')}</div>`
+      : (!thHits.length ? `<div class="empty g">${ic('search')}<div>Không tìm thấy câu hỏi hoặc chuyên đề phù hợp</div></div>` : ''));
+    if (resEl) resEl.innerHTML = html;
+  };
 }
 function curTheory() {
   const id = (R.p && R.p.id) || THEORY_TOPICS[0].id;
@@ -651,7 +792,7 @@ function theory1() {
   return `<div class="qv thv">
     <div class="qtop g">
       <button class="ib" data-act="thback" aria-label="Quay lại">${ic('l')}</button>
-      <div class="tt"><b>${topic.no} · ${esc(topic.title)}</b><span>Chuyên đề ${idx + 1}/${THEORY_TOPICS.length} · Xoay & chọn tình huống 3D</span></div>
+      <div class="tt"><b>${topic.no} · ${esc(topic.title)}</b><span>Bài ${idx + 1}/${THEORY_TOPICS.length} · Xoay 3D & chọn tình huống</span></div>
       <button class="ib t3 ${DB.set.show3d ? 'on' : ''}" data-act="t3dth" aria-label="Bật/tắt 3D">${ic('cube')}<i>${DB.set.show3d ? 'ON' : 'OFF'}</i></button>
       <button class="ib" data-act="thlist" aria-label="Danh sách 11 bài">${ic('grid')}</button>
     </div>
@@ -746,6 +887,7 @@ function mountTheory() {
   setStageTheory(topic, modeId, subId);
   bindHScroll('thModes');
   bindHScroll('thSub');
+  requestAnimationFrame(() => { fx.syncLiquid($('#thModes'), false); fx.syncLiquid($('#thSub'), false); });
   setPP();
   resize();
 }
@@ -771,7 +913,7 @@ function cat() {
   const FL = [['all', 'Tất cả'], ['new', 'Chưa làm'], ['bad', 'Sai'], ['ok', 'Đúng']];
   return `<div class="ph"><button class="ib" data-act="back2">${ic('l')}</button><div class="sp"><h1 style="font-size:1.4rem">${LISTS[k].t}</h1><div class="sub">${all.length} câu · ${ok} đúng · ${bad} sai · ${all.length - ok - bad} chưa làm</div></div></div>
   <div class="g" style="padding:14px;display:flex;gap:14px;align-items:center;margin-bottom:14px"><div class="sp"><div class="bar"><i style="width:${all.length ? ok / all.length * 100 : 0}%"></i></div><div class="small muted" style="margin-top:8px">Hoàn thành ${all.length ? Math.round(ok / all.length * 100) : 0}%</div></div><button class="btn pri" data-act="startcat">${ic('play')}Bắt đầu</button></div>
-  <div class="seg g" style="margin-bottom:14px">${FL.map(x => `<button class="${f === x[0] ? 'on' : ''}" data-act="cf" data-f="${x[0]}">${x[1]}</button>`).join('')}</div>
+  <div class="seg g" data-lkey="cat-filter" style="margin-bottom:14px">${FL.map(x => `<button class="${f === x[0] ? 'on' : ''}" data-act="cf" data-f="${x[0]}">${x[1]}</button>`).join('')}</div>
   ${list.length ? `<div class="gridq">${list.map((i, p) => `<button class="gc ${stOf(i)}" data-act="opencat" data-pos="${p}">${QS[i].n}${isCrit(QS[i]) ? '<span class="dt"></span>' : ''}${DB.saved[QS[i].n] ? '<span class="st">★</span>' : ''}</button>`).join('')}</div>` : `<div class="empty g">${ic('ck')}<div>Không có câu nào trong mục này</div></div>`}`;
 }
 /* mỗi hạng + mốc quy định có "bộ" đề riêng; bộ 0 giữ nguyên khóa cũ để không mất tiến độ */
@@ -784,7 +926,7 @@ function exams() {
   const cell = id => { const x = DB.exams[KEY(id)]; return `<button class="g sc ${x ? (x.pass ? 'p' : 'f') : 'n'}" data-act="exam" data-id="${id}"><b>Đề số ${id}</b><div class="bd">${x ? ic(x.pass ? 'ck' : 'x') : ic('play')}</div><small>${x ? x.score + '/' + x.total : 'Chưa thi'}</small></button>`; };
   const done = sets.filter(i => DB.exams[KEY(i)]).length;
   return `${head('Thi thử', 'Mô phỏng kỳ sát hạch lý thuyết · Hạng ' + clsCode(), `<button class="btn sm" data-act="clsedit">${ic('wheel')}Đổi hạng</button>`)}
-  <div class="seg g" style="margin-bottom:12px">${Object.keys(REG).map(k => `<button class="${DB.set.reg === k ? 'on' : ''}" data-act="sreg" data-v="${k}">${REG[k]}</button>`).join('')}</div>
+  <div class="seg g" data-lkey="exam-reg" style="margin-bottom:12px">${Object.keys(REG).map(k => `<button class="${DB.set.reg === k ? 'on' : ''}" data-act="sreg" data-v="${k}">${REG[k]}</button>`).join('')}</div>
   <div class="rules" style="margin-bottom:10px"><span class="pill">${ic('exam')}${r.count} câu</span><span class="pill">${ic('timer')}${r.min} phút</span><span class="pill">${ic('ck')}Đạt ≥ ${r.pass}/${r.count}</span><span class="pill crit">${ic('warn')}Sai câu điểm liệt = trượt</span></div>
   <p class="small muted" style="margin:0 4px 16px">Cơ cấu mỗi đề: ${compText(r)}.${DB.set.reg === 'y27' ? ' Văn bản chưa công bố cơ cấu theo chương cho đề mới, nên ứng dụng chia theo tỉ lệ của đề hiện hành.' : ''}</p>
   <div class="bento" style="margin-bottom:6px"><button class="g tile s3" data-act="randexam"><div class="ti" style="background:${grad(['#a066ff', '#ff7ac6'])}">${ic('zap')}</div><h3>Đề ngẫu nhiên</h3><p>Mỗi lần một đề mới, đúng cấu trúc ${r.count} câu như thi thật</p></button>
@@ -805,11 +947,11 @@ function notebook() {
     body = list.length ? `<div class="row" style="margin-bottom:12px"><span class="muted small sp">${list.length} câu</span><button class="btn pri sm" data-act="startnb">${ic('play')}Ôn lại tất cả</button></div><div class="lst">${list.map((i, k) => liq(i, 'opennb', k)).join('')}</div>`
       : `<div class="empty g">${ic(t === 'saved' ? 'mark' : 'ck')}<div>${t === 'wrong' ? 'Chưa có câu sai nào — làm bài để hệ thống ghi nhận' : t === 'saved' ? 'Chạm biểu tượng đánh dấu khi làm bài để lưu câu' : 'Câu nào sai từ 2 lần trở lên sẽ hiện ở đây'}</div></div>`;
   }
-  return `${head('Sổ tay', 'Câu sai, câu đã lưu và mẹo ghi nhớ')}<div class="seg g" style="margin-bottom:6px">${TT.map(x => `<button class="${t === x[0] ? 'on' : ''}" data-act="nbt" data-t="${x[0]}">${x[1]}</button>`).join('')}</div>${body}`;
+  return `${head('Sổ tay', 'Câu sai, câu đã lưu và mẹo ghi nhớ')}<div class="seg g" data-lkey="nb-tab" style="margin-bottom:6px">${TT.map(x => `<button class="${t === x[0] ? 'on' : ''}" data-act="nbt" data-t="${x[0]}">${x[1]}</button>`).join('')}</div>${body}`;
 }
 function me() {
   const s = stats(), BN = bankN(); const th = DB.set.theme; const fsv = DB.set.fs;
-  const seg = (a, items, v) => `<div class="seg g">${items.map(x => `<button class="${String(v) === String(x[0]) ? 'on' : ''}" data-act="${a}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+  const seg = (a, items, v) => `<div class="seg g" data-lkey="me-${a}">${items.map(x => `<button class="${String(v) === String(x[0]) ? 'on' : ''}" data-act="${a}" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
   const dong = (act, icn, t, p = '') => `<button class="mrow" data-act="${act}"><span class="qi">${ic(icn)}</span><span class="sp"><b>${t}</b>${p ? `<small>${p}</small>` : ''}</span>${ic('r')}</button>`;
   const hang = `Hạng ${clsCode()} · bộ ${bankName()} câu`;
   const tk = sync.tk && sync.tk();
@@ -829,6 +971,16 @@ function me() {
    <div class="tg"><div><b>Chuyển động</b><div class="small muted">Hover, chạm và hiệu ứng vuốt</div></div>${seg('sfx', [['auto', 'Theo máy'], ['on', 'Bật'], ['off', 'Tắt']], DB.set.fx)}</div>
    <div class="tg"><div><b>Hiển thị mô hình 3D</b><div class="small muted">Tắt để tiết kiệm pin trên máy yếu</div></div><button class="sw ${DB.set.show3d ? 'on' : ''}" data-act="s3d" aria-label="3D"></button></div>
    <div class="tg"><div><b>Chất lượng cao</b><div class="small muted">Mô hình 3D và đổ bóng nét hơn</div></div><button class="sw ${DB.set.hq ? 'on' : ''}" data-act="shq" aria-label="HQ"></button></div></div>
+  <div class="sec"><h2>Giọng đọc câu hỏi</h2></div><div class="g" style="padding:6px 16px 14px">
+   <div class="tg"><div><b>Tự động đọc xuyên suốt</b><div class="small muted">Tự đọc câu hỏi và đáp án mỗi khi chuyển câu</div></div><button class="sw ${DB.set.autoRead ? 'on' : ''}" data-act="sauto" aria-label="Tự động đọc"></button></div>
+   <div class="tg"><span>Tốc độ đọc</span>${seg('srate', [[0.9, '0.9×'], [1, '1.0×'], [1.15, '1.15×'], [1.25, '1.25×']], DB.set.readRate || 1)}</div>
+   <div style="padding-top:10px"><b style="font-size:.9rem">Chọn giọng đọc (Nam · Nữ)</b><div class="small muted" style="margin-top:2px">Giọng đọc tự nhiên chuẩn tiếng Việt — bấm Nghe thử để chọn giọng hợp tai nhất</div>
+    <div class="vgrid">${VOICE_LIST.map(v => {
+      const sel = (DB.set.voice || 'nu_bac') === v.id;
+      const playingThis = tts.previewId === v.id && (tts.speaking || tts.loading);
+      return `<div class="vcard ${sel ? 'on' : ''}"><button class="vcard-main" data-act="svoice" data-v="${v.id}"><div class="vcard-head"><span class="vtag ${v.g}">${v.g === 'nu' ? 'Nữ' : 'Nam'}</span><b>${v.name}</b>${sel ? `<span style="color:var(--ok);margin-left:auto">${ic('ck')}</span>` : ''}</div><small>${v.desc}</small></button><button class="vplay ${playingThis ? 'on' : ''}" data-act="vprev" data-v="${v.id}">${ic(playingThis ? (tts.loading ? 'spin' : 'stop') : 'vol')}${playingThis ? (tts.loading ? 'Tải' : 'Dừng') : 'Thử'}</button></div>`;
+    }).join('')}</div>
+   </div></div>
   <div class="sec"><h2>Dữ liệu</h2></div><div class="g" style="padding:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-act="export">${ic('dl')}Sao lưu</button><label class="btn sm" style="cursor:pointer">${ic('upl')}Khôi phục<input type="file" id="imp" accept="application/json" hidden></label><button class="btn dng sm" data-act="reset">${ic('trash')}Xóa tiến độ</button></div>
   <p class="small muted" style="margin:16px 4px">Cảnh 3D là minh họa tình huống nên có thể khác ảnh đề ở chi tiết; đáp án theo bộ 600 câu. Cấu trúc đề thi thử do ứng dụng tạo (${rule().count} câu / ${rule().min} phút / đạt ≥${rule().pass} cho hạng ${clsCode()}, ${REG[DB.set.reg].toLowerCase()}), hãy đối chiếu quy định mới nhất của cơ quan quản lý.</p>`;
 }
@@ -844,9 +996,135 @@ function result() {
   <div class="row wrap" style="margin-top:10px"><button class="btn sp" data-act="review" ${r.wrong.length ? '' : 'disabled style="opacity:.5"'}>${ic('cube')}Xem lại ${r.wrong.length} câu sai (có 3D)</button>${r.rand ? '' : `<button class="btn sp" data-act="again">${ic('replay')}Làm lại đề này</button>`}<button class="btn sp" data-act="tab" data-v="exams">${ic('exam')}Danh sách đề</button></div></div</div>`;
 }
 
+/* ================= đọc câu hỏi & đáp án (Neural TTS) ================= */
+const VOICE_LIST = [
+  { id: 'nu_bac', g: 'nu', name: 'Minh Anh', desc: 'Giọng nữ trong trẻo, chuẩn mực như giảng viên' },
+  { id: 'nu_diu', g: 'nu', name: 'Thảo Vy', desc: 'Giọng nữ dịu nhẹ, truyền cảm, êm tai' },
+  { id: 'nam_tre', g: 'nam', name: 'Minh Quân', desc: 'Giọng nam trẻ trung, rõ chữ, dễ nghe' },
+  { id: 'nam_tram', g: 'nam', name: 'Hoàng Nam', desc: 'Giọng nam trầm ấm, điềm đạm, phát thanh viên' },
+  { id: 'nam_manh', g: 'nam', name: 'Đức Anh', desc: 'Giọng nam dứt khoát, rõ ràng, tốc độ gọn' }
+];
+const tts = { audio: null, ac: null, speaking: false, loading: false, key: '', previewId: '', cache: new Map() };
+function ttsTextForQ(q, num) {
+  const opts = q.opts.map((o, i) => `Phương án ${i + 1}: ${o}`).join('. ');
+  return `Câu ${num}. ${q.q}. ${opts}`;
+}
+function syncTTSButtons() {
+  const spk = $('#btnSpk');
+  if (spk) {
+    const on = (tts.speaking || tts.loading) && !tts.previewId;
+    spk.classList.toggle('on', on);
+    spk.classList.toggle('busy', tts.loading && !tts.previewId);
+    spk.innerHTML = ic(tts.loading && !tts.previewId ? 'spin' : (tts.speaking && !tts.previewId ? 'stop' : 'vol'));
+    spk.title = on ? 'Dừng đọc' : 'Đọc câu hỏi và đáp án';
+  }
+  const autoB = $('#btnAutoRead');
+  if (autoB) {
+    autoB.classList.toggle('on', !!DB.set.autoRead);
+    autoB.classList.toggle('busy', tts.loading && !!DB.set.autoRead && !tts.previewId);
+    const lbl = autoB.querySelector('i');
+    if (lbl) lbl.textContent = DB.set.autoRead ? 'AUTO' : 'ĐỌC';
+  }
+  if (R.v === 'me') {
+    document.querySelectorAll('.vplay').forEach(b => {
+      const active = tts.previewId === b.dataset.v && (tts.speaking || tts.loading);
+      b.classList.toggle('on', active);
+      b.innerHTML = `${ic(active ? (tts.loading ? 'spin' : 'stop') : 'vol')}${active ? (tts.loading ? 'Tải' : 'Dừng') : 'Thử'}`;
+    });
+  }
+}
+function stopTTS() {
+  if (tts.ac) { try { tts.ac.abort(); } catch (e) {} tts.ac = null; }
+  if (tts.audio) { try { tts.audio.pause(); tts.audio.currentTime = 0; } catch (e) {} tts.audio = null; }
+  tts.speaking = false; tts.loading = false; tts.key = ''; tts.previewId = '';
+  syncTTSButtons();
+}
+async function fetchTTSUrl(text, voice, signal) {
+  const ckey = `${voice}|${text}`;
+  if (tts.cache.has(ckey)) return tts.cache.get(ckey);
+  let res, ct = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await fetch('/api/tts', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice }),
+      signal
+    });
+    ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && ct.startsWith('audio/')) break;
+    if (!res.ok) {
+      let msg = 'Không thể phát giọng đọc lúc này';
+      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
+      throw new Error(msg);
+    }
+    if (attempt === 0) await new Promise(r => setTimeout(r, 500));
+  }
+  if (!ct.startsWith('audio/')) {
+    throw new Error('Máy chủ giọng đọc đang khởi động, vui lòng thử lại sau giây lát');
+  }
+  const buf = await res.arrayBuffer();
+  if (!buf || buf.byteLength < 64) {
+    throw new Error('Dữ liệu âm thanh bị trống');
+  }
+  const blob = new Blob([buf], { type: ct.split(';')[0] || 'audio/mpeg' });
+  const url = URL.createObjectURL(blob);
+  tts.cache.set(ckey, url);
+  if (tts.cache.size > 28) {
+    const firstKey = tts.cache.keys().next().value;
+    URL.revokeObjectURL(tts.cache.get(firstKey));
+    tts.cache.delete(firstKey);
+  }
+  return url;
+}
+async function playTTS(text, voice, opts = {}) {
+  const key = `${voice}|${text}`;
+  if (!opts.force && (tts.speaking || tts.loading) && tts.key === key) { stopTTS(); return; }
+  stopTTS();
+  const ac = new AbortController();
+  tts.ac = ac; tts.loading = true; tts.key = key; tts.previewId = opts.previewId || '';
+  syncTTSButtons();
+  try {
+    const url = await fetchTTSUrl(text, voice, ac.signal);
+    if (ac.signal.aborted) return;
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = url;
+    audio.playbackRate = Number(DB.set.readRate) || 1;
+    tts.audio = audio; tts.loading = false; tts.speaking = true;
+    syncTTSButtons();
+    audio.onended = () => { if (tts.audio === audio) { tts.audio = null; tts.speaking = false; tts.key = ''; tts.previewId = ''; syncTTSButtons(); } };
+    audio.onerror = () => {
+      if (tts.audio === audio) {
+        if (tts.cache.has(key)) { URL.revokeObjectURL(tts.cache.get(key)); tts.cache.delete(key); }
+        stopTTS();
+        if (!opts.silent) toast('Không thể phát âm thanh trên trình duyệt này');
+      }
+    };
+    await audio.play();
+    if (opts.prefetchNext) prefetchNextQuestionTTS();
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    stopTTS();
+    if (!opts.silent) toast(err?.message || 'Không thể đọc câu hỏi lúc này');
+  }
+}
+function prefetchNextQuestionTTS() {
+  if (!DB.set.autoRead || R.v !== 'q' || S.pos + 1 >= S.list.length) return;
+  const ni = S.list[S.pos + 1], nq = QS[ni];
+  if (!nq) return;
+  const v = DB.set.voice || 'nu_bac';
+  fetchTTSUrl(ttsTextForQ(nq, soCau(ni, S.pos + 1)), v).catch(() => {});
+}
+function speakCurrentQuestion(opts = {}) {
+  if (R.v !== 'q' || !S.list.length) return;
+  const q = q0(), num = soCau(S.idx, S.pos);
+  playTTS(ttsTextForQ(q, num), DB.set.voice || 'nu_bac', { ...opts, prefetchNext: !!DB.set.autoRead });
+}
+
 /* ================= màn hình câu hỏi ================= */
 function qscreen() {
-  return `<div class="qv"><div class="qtop g"><button class="ib" data-act="qback">${ic('l')}</button><div class="tt"><b id="qtt"></b><span id="qts"></span></div><span id="tmw"></span><span id="t3w"></span><button class="ib" data-act="grid" aria-label="Danh sách câu">${ic('grid')}</button></div>
+  return `<div class="qv"><div class="qtop g"><button class="ib" data-act="qback">${ic('l')}</button><div class="tt"><b id="qtt"></b><span id="qts"></span></div><span id="tmw"></span><span id="t3w" class="qtop-acts"></span><button class="ib" data-act="grid" aria-label="Danh sách câu">${ic('grid')}</button></div>
   <div id="stageHost"></div><div class="qcol" id="qcol"></div><div class="qbar g" id="qbar"></div></div>`;
 }
 const pickOf = () => S.mode === 'study' ? (DB.ans[q0().n] && !S.redo[S.idx] ? DB.ans[q0().n].p : null) : S.picks[S.idx] ?? null;
@@ -865,15 +1143,23 @@ function renderQ() {
    <div class="ex tp"><h4>${ic('fire')}Mẹo nhớ</h4>${q.tip}</div>${q.kp ? `<div class="ex kp"><h4>${ic('cube')}Quan sát trên mô hình 3D</h4>${q.kp}</div>` : ''}
    ${S.mode === 'study' ? `<button class="btn sm" style="margin-top:12px" data-act="redo">${ic('replay')}Làm lại câu này</button>` : ''}`;
   const qk = S.mode + S.idx, qd = lastQ == null ? 0 : Math.sign(S.pos - lastQ.p), newQ = !lastQ || lastQ.k !== qk; lastQ = { k: qk, p: S.pos };
-  $('#qcol').innerHTML = `<div class="qbox g"><div class="qmeta"><span class="pill">Câu ${soCau(S.idx, S.pos)}</span><span class="pill"><i class="cd" style="background:${CAT[q.cat].c[1]}"></i>${CAT[q.cat].n}</span>${isCrit(q) ? `<span class="pill crit">${ic('warn')}Điểm liệt</span>` : ''}<span class="sp"></span><button class="ib ${DB.saved[q.n] ? 'on' : ''}" data-act="save" aria-label="Lưu câu">${ic('mark')}</button></div>
+  const spkOn = (tts.speaking || tts.loading) && !tts.previewId;
+  $('#qcol').innerHTML = `<div class="qbox g"><div class="qmeta"><div class="qmeta-tags"><span class="pill">Câu ${soCau(S.idx, S.pos)}</span><span class="pill qcat"><i class="cd" style="background:${CAT[q.cat].c[1]}"></i><span>${CAT[q.cat].n}</span></span>${isCrit(q) ? `<span class="pill crit">${ic('warn')}<span>Điểm liệt</span></span>` : ''}</div><div class="qmeta-acts"><button id="btnSpk" class="ib spk ${spkOn ? 'on' : ''}" data-act="speak" aria-label="Đọc câu hỏi và đáp án" title="Đọc câu hỏi và đáp án">${ic(spkOn ? 'stop' : 'vol')}</button><button class="ib ${DB.saved[q.n] ? 'on' : ''}" data-act="save" aria-label="Lưu câu">${ic('mark')}</button></div></div>
    <div class="qtxt">${esc(q.q)}</div><div class="opts">${opts}</div>${ex}</div>`;
   const last = S.pos === S.list.length - 1;
   $('#qbar').innerHTML = `<button class="btn" data-act="prev" ${S.pos === 0 ? 'disabled style="opacity:.45"' : ''}>${ic('l')}Trước</button><button class="mid" data-act="grid"><span>${S.pos + 1}/${S.list.length}</span><small>${ic('grid')} danh sách</small></button>` +
     (S.mode === 'exam' && last ? `<button class="btn ok" data-act="submit">${ic('ck')}Nộp bài</button>` : `<button class="btn pri" data-act="next" ${last && S.mode !== 'exam' ? 'disabled style="opacity:.45"' : ''}>Tiếp${ic('r')}</button>`);
   setStage(S.stm); setPP(); resize(); /* chỉ dựng cảnh 3D khi thật sự xem 3D - đỡ giật trên điện thoại */
-  $('#t3w').innerHTML = S.mode === 'exam' ? '' : `<button class="ib t3 ${DB.set.show3d ? 'on' : ''}" data-act="t3d" aria-label="Bật/tắt mô hình 3D" title="Bật/tắt mô hình 3D">${ic('cube')}<i>${DB.set.show3d ? 'ON' : 'OFF'}</i></button>`;
+  const autoBtn = `<button id="btnAutoRead" class="ib t3 tts-auto ${DB.set.autoRead ? 'on' : ''}" data-act="tauto" aria-label="Tự động đọc câu hỏi" title="Tự động đọc câu hỏi và đáp án liên tục">${ic('vol')}<i>${DB.set.autoRead ? 'AUTO' : 'ĐỌC'}</i></button>`;
+  $('#t3w').innerHTML = autoBtn + (S.mode === 'exam' ? '' : `<button class="ib t3 ${DB.set.show3d ? 'on' : ''}" data-act="t3d" aria-label="Bật/tắt mô hình 3D" title="Bật/tắt mô hình 3D">${ic('cube')}<i>${DB.set.show3d ? 'ON' : 'OFF'}</i></button>`);
   if (newQ && S.mode !== 'exam' && !allow3d() && S.pos + 1 < S.list.length) fetchData(QS[S.list[S.pos + 1]].n);
-  if (newQ) { fx.question(qd); if (isDesktopSplit()) { const c = $('#qcol'); if (c) c.scrollTop = 0; } else window.scrollTo(0, 0); }
+  if (newQ) {
+    fx.question(qd);
+    if (isDesktopSplit()) { const c = $('#qcol'); if (c) c.scrollTop = 0; } else window.scrollTo(0, 0);
+    if (DB.set.autoRead) speakCurrentQuestion({ force: true, silent: true });
+    else stopTTS();
+  }
+  syncTTSButtons();
   if ($('#drawer').classList.contains('on')) drawer();
 }
 function drawer() {
@@ -925,9 +1211,12 @@ const A = {
     R.p = subId ? { id: topic.id, m: modeObj.id, s: subId } : { id: topic.id, m: modeObj.id };
     history.replaceState({ v: R.v, p: R.p }, '');
     const wrap = $('#thModes');
-    if (wrap) for (const b of wrap.children) b.classList.toggle('on', b.dataset.m === modeObj.id);
+    if (wrap) {
+      for (const b of wrap.querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === modeObj.id);
+      fx.syncLiquid(wrap, true);
+    }
     const sw = $('#thSubWrap');
-    if (sw) { sw.innerHTML = renderTheorySub(modeObj, subId); bindHScroll('thSub'); }
+    if (sw) { sw.innerHTML = renderTheorySub(modeObj, subId); bindHScroll('thSub'); requestAnimationFrame(() => fx.syncLiquid($('#thSub'), false)); }
     setStageTheory(topic, modeObj.id, subId);
     const activeBtn = $('#thModes button.on');
     if (activeBtn && activeBtn.scrollIntoView) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
@@ -937,7 +1226,10 @@ const A = {
     R.p = { id: topic.id, m: modeId, s: d.s };
     history.replaceState({ v: R.v, p: R.p }, '');
     const wrap = $('#thSub');
-    if (wrap) for (const b of wrap.children) b.classList.toggle('on', b.dataset.s === d.s);
+    if (wrap) {
+      for (const b of wrap.querySelectorAll('button')) b.classList.toggle('on', b.dataset.s === d.s);
+      fx.syncLiquid(wrap, true);
+    }
     setStageTheory(topic, modeId, d.s);
     const activeBtn = $('#thSub button.on');
     if (activeBtn && activeBtn.scrollIntoView) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
@@ -990,7 +1282,9 @@ const A = {
   cf: d => { R.p.f = d.f; history.replaceState({ v: R.v, p: R.p }, ''); render(); },
   startcat: () => { const c = catList(); startStudy(c.list, 0, LISTS[c.k].t, 'cat', R.p); },
   opencat: d => { const c = catList(); startStudy(c.list, +d.pos, LISTS[c.k].t, 'cat', R.p); },
+  'open-h-hit': d => startStudy(window.__hHits, +d.pos, 'Kết quả tìm kiếm', 'home'),
   'open-hit': d => startStudy(window.__hits, +d.pos, 'Kết quả tìm kiếm', 'learn'),
+  'open-th-hit': d => startStudy(window.__thHits, +d.pos, 'Kết quả tìm kiếm', 'theory'),
   openn: d => startStudy([byN.get(+d.n)], 0, 'Câu ' + d.n, 'notebook'),
   nbt: d => { R.p = { t: d.t }; history.replaceState({ v: R.v, p: R.p }, ''); render(); },
   startnb: () => { const t = R.p.t || 'wrong'; startStudy(LISTS[t].f(), 0, LISTS[t].t, 'notebook', R.p); },
@@ -1004,14 +1298,36 @@ const A = {
   mcrit: () => { cs.crit = !cs.crit; mkModal(); }, mnew: () => { cs.newOnly = !cs.newOnly; mkModal(); },
   mgo: () => { mclose(); startCustom({ count: cs.count, cats: cs.cats, crit: cs.crit, newOnly: cs.newOnly }); },
   mclose: () => mclose(), dclose: () => dongDrawer(),
-  qback: () => guard(() => { clearInterval(tmr); const b = S.back || 'home'; nav(b, b === 'result' ? {} : (S.backP || {}), true); }),
-  exitexam: () => { mclose(); clearInterval(tmr); S.exam.done = true; const f = window.__after; window.__after = null; f && f(); },
+  qback: () => guard(() => { stopTTS(); clearInterval(tmr); const b = S.back || 'home'; nav(b, b === 'result' ? {} : (S.backP || {}), true); }),
+  exitexam: () => { stopTTS(); mclose(); clearInterval(tmr); S.exam.done = true; const f = window.__after; window.__after = null; f && f(); },
   grid: () => drawer(),
   jump: d => { $('#drawer').classList.remove('on'); gopos(+d.pos); },
   prev: () => gopos(S.pos - 1), next: () => gopos(S.pos + 1),
   pick: d => doPick(+d.i),
   redo: () => { S.redo[S.idx] = true; renderQ(); },
   save: () => { const n = q0().n; if (DB.saved[n]) delete DB.saved[n]; else DB.saved[n] = 1; save(); toast(DB.saved[n] ? 'Đã lưu câu ' + soCau(S.idx, S.pos) : 'Đã bỏ lưu'); renderQ(); },
+  speak: () => speakCurrentQuestion(),
+  tauto: () => {
+    DB.set.autoRead = DB.set.autoRead ? 0 : 1; save();
+    toast(DB.set.autoRead ? 'Đã bật tự động đọc xuyên suốt' : 'Đã tắt tự động đọc');
+    if (DB.set.autoRead) speakCurrentQuestion({ force: true });
+    else stopTTS();
+    syncTTSButtons();
+  },
+  sauto: () => { DB.set.autoRead = DB.set.autoRead ? 0 : 1; save(); if (!DB.set.autoRead) stopTTS(); render(); },
+  srate: d => { DB.set.readRate = +d.v; save(); if (tts.audio) tts.audio.playbackRate = DB.set.readRate; render(); },
+  svoice: d => {
+    DB.set.voice = d.v; save();
+    const v = VOICE_LIST.find(x => x.id === d.v);
+    toast('Đã chọn giọng ' + (v ? v.name : d.v));
+    render();
+  },
+  vprev: d => {
+    const v = VOICE_LIST.find(x => x.id === d.v);
+    if (!v) return;
+    if (tts.previewId === v.id && (tts.speaking || tts.loading)) { stopTTS(); return; }
+    playTTS(`Xin chào, mình là ${v.name}. Mình sẽ đồng hành đọc câu hỏi và đáp án giúp bạn ôn thi lái xe thật hiệu quả.`, v.id, { force: true, previewId: v.id });
+  },
   submit: () => { const un = S.list.filter(i => S.picks[i] == null).length; $('#drawer').classList.remove('on');
     if (un && !window.__forceSubmit) { modal(`<h3>Nộp bài?</h3><p class="muted">Bạn còn <b style="color:var(--warn)">${un}</b> câu chưa trả lời. Câu bỏ trống tính là sai.</p><div class="row" style="margin-top:18px"><button class="btn sp" data-act="mclose">Làm tiếp</button><button class="btn ok sp" data-act="submit2">Nộp bài</button></div>`); return; }
     mclose(); finishExam(); },

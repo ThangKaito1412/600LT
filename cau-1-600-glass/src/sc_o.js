@@ -48,8 +48,8 @@ const V = {
   moped: () => K.moped({ rider: 0x1e824c }),
   moto3: () => K.moto3(),
   cyclo: () => xichlo(),
-  lam: () => { const m = K.moto3({ col: 0x2f855a }); rbox(m, 1.38, 0.85, 1.48, 0xe2e8f0, 0, 1.32, -0.78, 0.08); return m; },
-  xlm: () => { const m = moto({ rider: 0x7a4bd0 }); rbox(m, 1.05, 0.65, 1.35, 0xd2872a, 0, 0.85, -1.35, 0.06); return m; },
+  lam: () => K.xelam(),
+  xlm: () => K.xeloimay(),
   cart: () => { const g = g3(); const c = cow(); c.scale.setScalar(0.8); c.position.z = 1.5; g.add(c); box(g, 1.35, 0.5, 1.85, 0xa06a3a, 0, 0.8, -0.6); [-0.72, 0.72].forEach(x => cyl(g, 0.45, 0.45, 0.12, 0x3b2f26, x, 0.45, -0.6, 0, PI / 2)); return g; },
   amb: () => ambulance(),
   bus: () => bus(0xe9a823),
@@ -279,10 +279,10 @@ const KD = {
   carRd: [T_('car', 'P', 'straight', 'Ô tô: ĐƯỢC đi vào đường dành cho ô tô'), T_('moto', 'B', 'straight', 'Mô tô: KHÔNG được vào')], carRdEnd: [T_('car', 'P', 'straight', 'Hết đường dành cho ô tô: ô tô đi tiếp bình thường'), T_('moto', 'P', 'straight', 'Mô tô: được đi vào')],
   carMoRd: [T_('car', 'P', 'straight', 'Ô tô: ĐƯỢC đi vào'), T_('moto', 'P', 'straight', 'Mô tô: ĐƯỢC đi vào'), T_('bike', 'B', 'straight', 'Xe đạp và các xe khác: KHÔNG được vào')], carMoEnd: [T_('bike', 'P', 'straight', 'Hết đoạn đường dành cho ô tô và mô tô: các xe khác được đi')],
   laneDir: [T_('car', 'P', 'straight', 'Biển cho biết số làn và hướng đi phải theo trên mỗi làn (trái – thẳng – phải)')],
-  dirS: [T_('car', 'P', 'straight', 'Đặt TRƯỚC ngã tư: chỉ được đi thẳng ✔'), T_('car', 'B', 'left', 'Đặt TRƯỚC ngã tư: KHÔNG được rẽ sang hướng khác ✘')], dirT: [T_('car', 'P', 'right', 'Biển R.301e chỉ đặt SAU ngã ba, ngã tư (áp dụng sau giao lộ) — rẽ trái/phải ✔'), T_('car', 'B', 'straight', 'Gặp biển này sau ngã tư: KHÔNG được đi thẳng ✘')], dirOne: [T_('car', 'P', 'straight', 'Đường một chiều: chỉ đi theo hướng mũi tên')],
+  dirS: [T_('car', 'P', 'straight', 'Đặt TRƯỚC ngã tư: chỉ được đi thẳng ✔'), T_('car', 'B', 'left', 'Đặt TRƯỚC ngã tư: KHÔNG được rẽ sang hướng khác ✘')], dirT: [T_('car', 'P', 'right', 'Đặt SAU ngã ba, ngã tư (R.301h): chỉ được rẽ trái hoặc rẽ phải ✔'), T_('car', 'B', 'straight', 'Gặp biển đặt SAU ngã tư: KHÔNG được đi thẳng ✘')], dirOne: [T_('car', 'P', 'straight', 'Đường một chiều: chỉ đi theo hướng mũi tên')],
   endMax: [T_('car', 'P', 'straight', 'Hết tốc độ tối đa 50 km/h: chạy theo tốc độ cho phép chung')], endAll: [T_('car', 'P', 'ot', 'Hết mọi lệnh cấm: các lệnh cấm đã hết hiệu lực, được vượt xe')], endMin: [T_('car', 'P', 'straight', 'Hết tốc độ tối thiểu 60 km/h: được chạy chậm hơn')], endOvt: [T_('car', 'P', 'ot', 'Hết cấm vượt: được vượt xe')],
-  dirL: [T_('car', 'P', 'left', 'Phải rẽ trái: rẽ trái ĐƯỢC'), T_('car', 'B', 'straight', 'Đi thẳng: KHÔNG được')], dirLR: [T_('car', 'P', 'left', 'Rẽ trái: ĐƯỢC'), T_('car', 'P', 'right', 'Rẽ phải: ĐƯỢC'), T_('car', 'B', 'straight', 'Đi thẳng: KHÔNG được')],
-  dirSL: [T_('car', 'P', 'straight', 'Đi thẳng: ĐƯỢC'), T_('car', 'P', 'left', 'Rẽ trái: ĐƯỢC'), T_('car', 'B', 'right', 'Rẽ phải: KHÔNG được')], dirSR: [T_('car', 'P', 'straight', 'Đi thẳng: ĐƯỢC'), T_('car', 'P', 'right', 'Rẽ phải: ĐƯỢC'), T_('car', 'B', 'left', 'Rẽ trái: KHÔNG được')],
+  dirL: [T_('car', 'P', 'left', 'Đặt TRƯỚC ngã tư (R.301e): chỉ được rẽ trái ✔'), T_('car', 'B', 'straight', 'Đi thẳng hoặc hướng khác: KHÔNG được ✘')], dirLR: [T_('car', 'P', 'left', 'Đặt SAU ngã tư (R.301h): rẽ trái ĐƯỢC ✔'), T_('car', 'P', 'right', 'Đặt SAU ngã tư (R.301h): rẽ phải ĐƯỢC ✔'), T_('car', 'B', 'straight', 'Đi thẳng qua biển: KHÔNG được ✘')],
+  dirSL: [T_('car', 'P', 'straight', 'Đặt TRƯỚC ngã tư (R.301f): đi thẳng ĐƯỢC ✔'), T_('car', 'P', 'left', 'Đặt TRƯỚC ngã tư (R.301f): rẽ trái / quay đầu ĐƯỢC ✔'), T_('car', 'B', 'right', 'Rẽ phải: KHÔNG được ✘')], dirSR: [T_('car', 'P', 'straight', 'Đặt TRƯỚC ngã tư (R.301g): đi thẳng ĐƯỢC ✔'), T_('car', 'P', 'right', 'Đặt TRƯỚC ngã tư (R.301g): rẽ phải ĐƯỢC ✔'), T_('car', 'B', 'left', 'Rẽ trái: KHÔNG được ✘')],
   uA: [T_('car', 'P', 'uturn', 'Chỗ quay xe: được quay đầu')], uB: [T_('car', 'P', 'uturn', 'Chỗ quay xe: được quay đầu')],
   zNoPark: [T_('car', 'B', 'park', 'Khu vực cấm đỗ xe: KHÔNG được đỗ')], zNoParkT: [T_('car', 'B', 'park', 'Trong khung giờ 6:00–18:00: KHÔNG được đỗ'), T_('car', 'P', 'park', 'Ngoài khung giờ: ĐƯỢC đỗ')], roadName: [T_('car', 'P', 'straight', 'Biển chỉ dẫn tên đường trên tuyến đường đối ngoại')],
   zEndNoParkT: [T_('car', 'P', 'park', 'Hết khu vực cấm đỗ xe theo giờ: ĐƯỢC đỗ')], zEndNoPark: [T_('car', 'P', 'park', 'Hết khu vực cấm đỗ xe: ĐƯỢC đỗ')], zEndPark: [T_('car', 'B', 'park', 'Hết khu vực được đỗ xe: KHÔNG còn được đỗ')], zSpeed: [T_('car', 'P', 'straight', 'Khu vực hạn chế tốc độ tối đa 50 km/h')],
@@ -303,13 +303,13 @@ const EK = {
   bGio: ['wind'], bDx: ['slope', { dir: 'down' }], bDl: ['slope', { dir: 'up' }], bOga: ['pothole'], bGom: ['bump'], bNen: ['sag'], bCow: ['cattle'], bDien: ['wires'],
   lane3: GL([['80', 5.4, '#fff', '#d32020'], ['60', 0, '#fff', '#d32020'], ['50', -5.4, '#fff', '#d32020']]), laneMix: GL([['60', 5.4, '#fff', '#d32020'], ['50', 0, '#fff', '#d32020'], ['50', -5.4, '#fff', '#d32020']]),
   carRd: ['highway'], carRdEnd: ['hwEnd'], carMoRd: ['highway'], carMoEnd: ['hwEnd'], laneDir: GL([['↰', 5.4, '#1f6fd6', '#fff'], ['↑', 0, '#1f6fd6', '#fff'], ['↱', -5.4, '#1f6fd6', '#fff']]),
-  dirS: ['cross', { place: 'before' }], dirT: ['cross', { place: 'after' }], dirOne: ['oneway'], dirL: ['cross', { place: 'after' }], dirLR: ['cross', { place: 'after' }], dirSL: ['cross', { place: 'before' }], dirSR: ['cross', { place: 'before' }], uA: ['uturn'], uB: ['uturn'],
+  dirS: ['cross', { place: 'before' }], dirT: ['cross', { place: 'after' }], dirOne: ['oneway'], dirL: ['cross', { place: 'before' }], dirLR: ['cross', { place: 'after' }], dirSL: ['cross', { place: 'before' }], dirSR: ['cross', { place: 'before' }], uA: ['uturn'], uB: ['uturn'],
   zNoPark: ['curbRed'], zNoParkT: ['curbRed', { board: '6:00–18:00' }], roadName: GL([['AH112', 0, '#1c3d8a', '#fff', 5]]), zEndNoParkT: ['parkOK'], zEndNoPark: ['parkOK'], zEndPark: ['curbRed'], zSpeed: ['houses'],
   bLaneCar: ['busLane', { txt: 'Ô TÔ', col: 0x2f6fb0 }], bLaneAhead: ['busLane'], bLaneTurn: ['busLane', { side: 1 }], deadR: ['deadSide', { s: 1 }], deadL: ['deadSide', { s: -1 }], deadAhead: ['deadEnd'], footUp: ['foot', { up: 1 }], footDown: ['foot'],
 };
 const EQ = {};
 for (let n = 313; n <= 324; n++) EQ[n] = ['cross'];
-EQ[322] = EQ[323] = ['uturn'];
+EQ[323] = ['uturn'];
 EQ[327] = EQ[328] = ['parkRow'];
 EQ[329] = EQ[330] = ['cross', { stop: 1 }];
 EQ[335] = ['night'];
@@ -357,6 +357,12 @@ const scn = key => g => {
       }));
       return out;
     });
+  } else if (qn === 440) {
+    spec = [
+      [T_('car', 'P', 'left', 'Biển 1 (R.301e đặt TRƯỚC ngã tư): chỉ được rẽ trái — KHÔNG được quay đầu ✘'), T_('car', 'B', 'straight', 'Đi thẳng hoặc quay đầu: KHÔNG được ✘')],
+      [T_('car', 'P', 'left', 'Biển 2 (R.301h đặt SAU ngã tư): chỉ rẽ trái/phải — KHÔNG dùng để đặt trước ngã tư quay đầu ✘'), T_('car', 'B', 'straight', 'Đi thẳng: KHÔNG được ✘')],
+      [T_('car', 'P', 'uturn', 'Biển 3 (R.301f đặt TRƯỚC ngã tư): cho phép đi thẳng, rẽ trái và QUAY ĐẦU XE ✔'), T_('car', 'P', 'left', 'Biển 3: được rẽ trái và quay đầu xe đi theo hướng ngược lại ✔')]
+    ];
   } else {
     spec = kinds.map(kk => KD[kk]);
   }
@@ -383,10 +389,12 @@ const scn = key => g => {
   const ctx = { V };
   const selNames = [];
   const envs = names.map((_, i) => {
-    const sel = CFG[key] ? (EQ[key] || ['plain']) : (EK[kinds[i]] || ['plain']);
+    let sel = CFG[key] ? (EQ[key] || ['plain']) : (EK[kinds[i]] || ['plain']);
+    const hasTurnDemo = (spec[i] || []).some(x => x[2] === 'left' || x[2] === 'right');
+    if (hasTurnDemo && (sel[0] === 'plain' || sel[0] === 'uturn')) sel = ['cross'];
     selNames.push(sel[0]);
     const root = g3(); root.visible = false; g.add(root);
-    return { root, e: E[sel[0]](root, ctx, sel[1] || {}) || {} };
+    return { root, e: E[sel[0]](root, ctx, { ...(sel[1] || {}), label: 'Biển ' + (i + 1) }) || {} };
   });
 
   /* Tính hành lang trống (clearBands) để bối cảnh KHÔNG BAO GIỜ đặt nhà, sông, hàng rào trường học hay núi chắn ngang ngã tư / đường sắt */
@@ -404,10 +412,13 @@ const scn = key => g => {
 
   const k = kit(g);
   const signs = d.names.map((_, i) => isMk ? null : plant(g, d, i));
-  /* Biển cắm thêm ở lề phải theo hướng xe chạy (cấm dừng đỗ, hoặc cắm biển R.301e SAU ngã tư) */
+  /* Biển cắm thực tế tại đúng vị trí (cấm dừng đỗ, đặt TRƯỚC ngã tư, hoặc đặt SAU ngã tư) */
   envs.forEach((en, i) => {
     if (en.e.nearSign && !isMk && d.names[i] != null) {
       const c2 = plant(en.root, d, i); c2.position.set(en.e.nearSign[0], 0, en.e.nearSign[1]); c2.scale.setScalar(0.7);
+    }
+    if (en.e.beforeSign && !isMk && d.names[i] != null) {
+      const cB = plant(en.root, d, i); cB.position.set(en.e.beforeSign[0], 0, en.e.beforeSign[1]); cB.scale.setScalar(0.78);
     }
     if (en.e.afterSign && !isMk && d.names[i] != null) {
       const c3 = plant(en.root, d, i); c3.position.set(en.e.afterSign[0], 0, en.e.afterSign[1]); c3.scale.setScalar(0.78);
@@ -484,12 +495,13 @@ const scn = key => g => {
 
   const tEnd = T, dur = T + 4.5;
 
+  const hasCrossPlace = envs.some(x => x.e.beforeSign || x.e.afterSign);
   const hasRightObs = need.train || selNames.some(s => ['bridge', 'ferry', 'cliff', 'curve', 'tunnel', 'gate', 'over', 'wind', 'wires', 'slope', 'sag', 'gantryL', 'highway', 'hwEnd', 'foot', 'deadEnd', 'flyover', 'obst', 'curveL', 'curveRY', 'round', 'board3', 'hwName', 'merge'].includes(s));
   const hasFence = selNames.some(s => ['highway', 'hwEnd', 'cattle', 'obst'].includes(s));
-  const rowCenter = need.train ? -5.0 : (hasRightObs ? -4.4 : 1.2);
-  const rowStep = hasRightObs ? (n >= 4 ? 2.9 : 3.5) : (n >= 4 ? 3.4 : 4.2);
+  const rowCenter = hasCrossPlace ? 2.8 : (need.train ? -5.0 : (hasRightObs ? -4.4 : 1.2));
+  const rowStep = hasCrossPlace ? (n >= 4 ? 3.2 : 3.9) : (hasRightObs ? (n >= 4 ? 2.9 : 3.5) : (n >= 4 ? 3.4 : 4.2));
   const signZ = hasFence ? -9.45 : -8.55;
-  const camX = hasRightObs ? 1.2 : 2.2;
+  const camX = hasCrossPlace ? 7.6 : (hasRightObs ? 1.2 : 2.2);
   const isNight = envs.some(x => x.e.isNight);
 
   /* Nhãn HUD neo gọn lên dải trên/dưới, không đè vào biển và xe */
@@ -506,14 +518,23 @@ const scn = key => g => {
   k.T(d.fin + ' ✔' + (d.warn ? ' (Theo đáp án bộ 600 câu)' : ''), 0, 13.6, 1, 'ok', 10, tEnd + 0.6, 99);
 
   return {
-    cam: [camX, hasRightObs ? 8.8 : 8.2, hasRightObs ? 25.5 : 24.5, camX, 2.4, -2.0], zf: hasRightObs ? 0.77 : 0.74, dur, night: isNight,
+    cam: hasCrossPlace ? [camX, 12.4, 31.2, camX, 1.8, -0.4] : [camX, hasRightObs ? 8.8 : 8.2, hasRightObs ? 25.5 : 24.5, camX, 2.4, -2.0],
+    zf: hasCrossPlace ? 0.80 : (hasRightObs ? 0.77 : 0.74), dur, night: isNight,
     update(t) {
-      const ci = phases.findIndex(ph => t >= ph.t0 - 0.2 && t < ph.t1 && t >= 3.2);
+      let ci = -1;
+      if (t >= 3.0 && phases.length) {
+        for (let idx = 0; idx < phases.length; idx++) {
+          const ph = phases[idx];
+          const nextStart = idx < phases.length - 1 ? phases[idx + 1].t0 - 0.2 : Infinity;
+          if (t >= ph.t0 - 0.2 && t < nextStart) { ci = idx; break; }
+        }
+        if (ci < 0 && t >= phases[0].t0 - 0.2) ci = phases.length - 1;
+      }
       envs.forEach((en, i) => { en.root.visible = i === ci; });
-      const E0 = ci >= 0 ? envs[ci].e : {};
+      const E0 = ci >= 0 ? envs[ci].e : (envs[0] ? envs[0].e : {});
       railPerpG.visible = need.train && (ci < 0 || selNames[ci] !== 'railAhead');
       scenG.visible = !E0.bare && !E0.noback;
-      sideG.visible = !!E0.side;
+      sideG.visible = ci >= 0 && !!E0.side;
       dashG.visible = !E0.nodash && !E0.bare;
 
       /* Tất cả các biển báo luôn hiển thị rõ nét ngay chính diện suốt thời lượng, đánh dấu nổi bật biển đang minh họa */

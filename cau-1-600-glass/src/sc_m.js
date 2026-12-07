@@ -39,7 +39,9 @@ S[252] = slopeScene({ up: false, vehFn: () => car(0x2563eb), explain: 'Xe SỐ T
 /* 253: Từ đường nhánh ra đường chính nhường mọi xe trên đường chính */
 S[253] = g => {
   env(g, { theme: 4 }); dashX(g, 0, -60, 60, 0xf2d03a, 5, 2.6);
-  asphalt(g, 0, 18, 7.6, 22); mark(g, 1.9, 8.2, 3.6, 0.45, 0xffffff, 0.045);
+  asphalt(g, 0, 18, 7.6, 22);
+  box(g, 7.6, 0.22, 3.2, 0x3a3e45, 0, 0.09, 8.2);
+  mark(g, 1.9, 8.2, 3.6, 0.45, 0xffffff, 0.045);
   K.sign(g, 4.5, 9.2, 'warn', '▽', PI, 3.2);
   const sub = car(0x2563eb), m1 = truck('box', 0xd97706), m2 = moto({ rider: 0x16a34a }); g.add(sub, m1, m2);
   const k = kit(g);

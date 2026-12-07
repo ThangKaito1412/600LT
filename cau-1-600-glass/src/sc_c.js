@@ -1,15 +1,31 @@
 import * as K from './kit.js';
 import { kit, env } from './sc_a.js';
+import { carPaint, chromeMat, darkTrimMat, lampGlowMat, addLicensePlate } from './pbr.js';
 const { THREE, PI, lerp, seg, ss, clamp, M, box, rbox, cyl, sph, car, truck, bus, moto, bike, person, police, walk, follow, tree, building, lamp, sign, asphalt, mark, dashX, dashZ, solidX, curb, glow, ring, median, barrierRail, xichlo, wheelchair, cow, zebra, cone, board, trafficLight, bas, tex } = K;
 export const S = {};
 const road = g => { env(g, {}); dashX(g, 0, -60, 60, 0xffffff, 5, 2.6); };
 export function policeCar() {
-  const c = car(0xf6f8fb);
-  box(c, 1.84, 0.18, 3.8, 0x1b4596, 0, 0.72, 0);
-  box(c, 1.85, 0.06, 3.8, 0xe11d48, 0, 0.84, 0);
-  box(c, 1.22, 0.12, 0.36, 0x1f242d, 0, 1.66, -0.25);
-  const r = box(c, 0.5, 0.18, 0.34, 0xff2020, -0.32, 1.78, -0.25, K.bas(0xff2020));
-  const b = box(c, 0.5, 0.18, 0.34, 0x2068ff, 0.32, 1.78, -0.25, K.bas(0x2068ff));
+  const c = car(0xf8fafc);
+  const navy = carPaint(0x163d8c);
+  const red = carPaint(0xdc2626);
+  const trim = darkTrimMat();
+  const chrome = chromeMat();
+  /* Crisp Vietnamese CSGT side & hood livery stripes */
+  [-0.925, 0.925].forEach(x => {
+    box(c, 0.03, 0.16, 3.62, 0x163d8c, x, 0.68, -0.02, navy);
+    box(c, 0.035, 0.055, 3.62, 0xdc2626, x, 0.78, -0.02, red);
+  });
+  box(c, 0.56, 0.03, 0.82, 0x163d8c, 0, 0.96, 1.38, navy);
+  /* Front protective push-bumper / bullbar */
+  box(c, 0.84, 0.06, 0.06, 0x1e2228, 0, 0.72, 2.16, trim);
+  [-0.36, 0.36].forEach(x => box(c, 0.06, 0.40, 0.10, 0x1e2228, x, 0.58, 2.15, trim));
+  /* Slim aerodynamic roof LED lightbar on aluminum rail */
+  rbox(c, 1.24, 0.08, 0.28, 0x1e2228, 0, 1.56, -0.22, 0.03, trim);
+  box(c, 0.24, 0.14, 0.26, 0xe2e8f0, 0, 1.63, -0.22, chrome);
+  const r = rbox(c, 0.46, 0.14, 0.26, 0xff2020, -0.36, 1.63, -0.22, 0.04, lampGlowMat(0xff2020, 2.4));
+  const b = rbox(c, 0.46, 0.14, 0.26, 0x2068ff, 0.36, 1.63, -0.22, 0.04, lampGlowMat(0x2068ff, 2.4));
+  /* Blue official Vietnamese police plate */
+  addLicensePlate(c, '80A-001.13', 0, 0.47, 2.16, 0, 0.48, 0.13, '#1d4ed8', '#ffffff');
   c.userData.lights = [r, b]; return c;
 }
 const plateTex = (txt, bg = '#fff', fg = '#111') => tex(256, 128, (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = '#111'; c.lineWidth = 8; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = fg; c.font = 'bold 54px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; const l = txt.split('\n'); l.forEach((s, i) => c.fillText(s, W / 2, H / 2 + (i - (l.length - 1) / 2) * 56)); });
